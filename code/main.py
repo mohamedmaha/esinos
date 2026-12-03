@@ -3,6 +3,8 @@ import argparse
 
 from esinos.ui.comparison import render_scheduling_comparison
 
+from esinos.ui.memory_menu import run_memory_menu
+
 from esinos.scheduling.rr import schedule_rr
 
 from esinos.scheduling.priority import schedule_priority
@@ -239,6 +241,7 @@ def run_menu() -> int:
         print("[5] Compare FCFS vs SJF vs RR")
         print("[6] CPU Scheduling - Priority Demo")
         print("[7] Custom CPU Scheduling")
+        print("[8] Memory Management")
         print("[0] Exit")
         print()
 
@@ -325,6 +328,9 @@ def run_menu() -> int:
 
         elif choice == "7":
             run_custom_scheduling()
+
+        elif choice == "8":
+            run_memory_menu()
 
         elif choice == "0":
             print("Exiting ESINOS.")
