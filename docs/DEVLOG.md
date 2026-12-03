@@ -458,3 +458,34 @@ Validation:
 
 Next phase:
 Effective Access Time (EAT).
+
+## Phase 5K — Effective Access Time
+
+Status: Completed and validated
+
+Regression baseline: 566 tests passed in 13.61s
+
+Implemented:
+- Classical EAT mathematical model
+- Advanced EAT with page fault penalties
+- Automatic extraction of simulation probabilities
+- Integration with FIFO and LRU TLB simulations
+- Effective access time reports
+- No-TLB, FIFO and LRU performance comparison
+- Latency reduction and speedup calculations
+- Numerically stable saved-time calculation
+- Break-even and slowdown detection
+
+Validation:
+- 48 EAT-specific pytest cases
+- 200 randomized integration simulations
+- 8,000 simulated memory accesses audited
+- 500 randomized mathematical configurations
+- Numerical stability verification
+- Inconsistent simulation rejection
+
+Phase 5 — Memory Management:
+Completed for the implemented scope.
+
+Next phase:
+Phase 6 — Final CLI Integration.
