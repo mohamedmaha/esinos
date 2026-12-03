@@ -425,3 +425,36 @@ Integration audit:
 
 Next phase:
 Translation Lookaside Buffer (TLB).
+
+
+## Phase 5J — Translation Lookaside Buffer
+
+Status: Completed and validated
+
+Regression baseline: 518 tests passed in 14.01s
+
+Implemented:
+- Immutable TLB entries
+- Configurable TLB capacity
+- FIFO and LRU replacement policies
+- TLB lookup and insertion
+- Mapping invalidation
+- Cache clearing and statistics reset
+- Virtual memory integration
+- Direct address translation on TLB hits
+- Automatic invalidation before RAM frame reuse
+- Independent RAM and TLB replacement policies
+- TLB simulation reports
+- FIFO versus LRU performance comparison
+
+Validation:
+- 68 TLB-specific pytest cases
+- 200 randomized integration simulations
+- 10,000 randomized memory accesses
+- Mapping coherence verification
+- Invalid input handling
+- Immutable snapshots
+- Independent simulation instances
+
+Next phase:
+Effective Access Time (EAT).

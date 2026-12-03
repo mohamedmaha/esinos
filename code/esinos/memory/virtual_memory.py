@@ -12,6 +12,8 @@ from esinos.memory.address_translation import (
     PageFaultError,
 )
 
+from esinos.memory.tlb import TLB, TLBEntry
+
 
 @dataclass(frozen=True, slots=True)
 class MemoryAccessResult:
@@ -23,17 +25,27 @@ class MemoryAccessResult:
     evicted_page: int | None
     frames: tuple[int | None, ...]
 
+    # Optional TLB information
+    tlb_hit: bool | None = None
+    tlb_entries: tuple[TLBEntry, ...] = ()
+    tlb_evicted_entry: TLBEntry | None = None
+    tlb_invalidated_entry: TLBEntry | None = None
+
     @property
     def page_fault(self) -> bool:
         return not self.hit
+
+    @property
+    def tlb_miss(self) -> bool:
+        return self.tlb_hit is False
 
 
 class VirtualMemoryManager:
     """
     Simulate demand paging with FIFO or LRU.
 
-    Manage one logical address space and its
-    dedicated physical memory frames.
+    Optionally use a TLB with an independent
+    FIFO or LRU replacement policy.
     """
 
     def __init__(
@@ -42,9 +54,12 @@ class VirtualMemoryManager:
         frame_count: int,
         page_size: int,
         strategy: str = "FIFO",
+        *,
+        tlb_capacity: int | None = None,
+        tlb_strategy: str = "FIFO",
     ) -> None:
 
-        # Validate replacement strategy
+        # Validate RAM replacement strategy
         if type(strategy) is not str:
             raise TypeError(
                 "strategy must be a string"
@@ -55,7 +70,7 @@ class VirtualMemoryManager:
                 f"unsupported strategy: {strategy}"
             )
 
-        # Initialize existing memory components
+        # Initialize paging components
         self._page_table = PageTable(
             page_count,
             frame_count,
@@ -68,13 +83,27 @@ class VirtualMemoryManager:
 
         self._strategy = strategy
 
-        # Oldest page first
+        # RAM replacement order
         self._order: list[int] = []
 
         # Memory statistics
         self._page_hits = 0
         self._page_faults = 0
         self._replacements = 0
+
+        # Optional TLB
+        self._tlb = (
+            None
+            if tlb_capacity is None
+            else TLB(
+                tlb_capacity,
+                strategy=tlb_strategy,
+            )
+        )
+
+    # ==========================================
+    # MEMORY PROPERTIES
+    # ==========================================
 
     @property
     def strategy(self) -> str:
@@ -101,7 +130,6 @@ class VirtualMemoryManager:
 
     @property
     def frames(self) -> tuple[int | None, ...]:
-        """Return a physical memory snapshot."""
 
         frames: list[int | None] = [
             None
@@ -116,6 +144,10 @@ class VirtualMemoryManager:
                 )
 
         return tuple(frames)
+
+    # ==========================================
+    # MEMORY STATISTICS
+    # ==========================================
 
     @property
     def page_hits(self) -> int:
@@ -157,6 +189,78 @@ class VirtualMemoryManager:
             * 100
         )
 
+    # ==========================================
+    # TLB PROPERTIES AND STATISTICS
+    # ==========================================
+
+    @property
+    def tlb_enabled(self) -> bool:
+        return self._tlb is not None
+
+    @property
+    def tlb_capacity(self) -> int | None:
+
+        if self._tlb is None:
+            return None
+
+        return self._tlb.capacity
+
+    @property
+    def tlb_strategy(self) -> str | None:
+
+        if self._tlb is None:
+            return None
+
+        return self._tlb.strategy
+
+    @property
+    def tlb_entries(self) -> tuple[TLBEntry, ...]:
+
+        if self._tlb is None:
+            return ()
+
+        return self._tlb.entries
+
+    @property
+    def tlb_hits(self) -> int:
+
+        if self._tlb is None:
+            return 0
+
+        return self._tlb.hits
+
+    @property
+    def tlb_misses(self) -> int:
+
+        if self._tlb is None:
+            return 0
+
+        return self._tlb.misses
+
+    @property
+    def tlb_total_lookups(self) -> int:
+        return self.tlb_hits + self.tlb_misses
+
+    @property
+    def tlb_hit_rate(self) -> float:
+
+        if self._tlb is None:
+            return 0.0
+
+        return self._tlb.hit_rate
+
+    @property
+    def tlb_miss_rate(self) -> float:
+
+        if self._tlb is None:
+            return 0.0
+
+        return self._tlb.miss_rate
+
+    # ==========================================
+    # MEMORY ACCESS
+    # ==========================================
+
     def access(
         self,
         logical_address: int,
@@ -165,14 +269,49 @@ class VirtualMemoryManager:
 
         evicted_page = None
 
-        # Step 1: Attempt address translation
-        try:
+        tlb_hit = None
+        cached_frame = None
 
-            translation = self._translator.translate(
+        tlb_evicted_entry = None
+        tlb_invalidated_entry = None
+
+        # Step 1: TLB lookup
+        if self._tlb is not None:
+
+            # Validate address before changing counters
+            page, offset = self._translator.split_address(
                 logical_address
             )
 
-        # Step 2: Handle a page fault
+            cached_frame = self._tlb.lookup(page)
+
+            tlb_hit = cached_frame is not None
+
+        # Step 2: Address translation
+        try:
+
+            if cached_frame is not None:
+
+                # TLB HIT: direct translation
+                translation = TranslationResult(
+                    logical_address=logical_address,
+                    page_number=page,
+                    offset=offset,
+                    frame_number=cached_frame,
+                    physical_address=(
+                        cached_frame * self.page_size
+                        + offset
+                    ),
+                )
+
+            else:
+
+                # TLB MISS or disabled TLB
+                translation = self._translator.translate(
+                    logical_address
+                )
+
+        # Step 3: Handle page fault
         except PageFaultError as error:
 
             hit = False
@@ -181,12 +320,10 @@ class VirtualMemoryManager:
 
             free_frames = self._page_table.free_frames
 
-            # CASE A: A free frame exists
             if free_frames:
 
                 frame = free_frames[0]
 
-            # CASE B: Physical memory is full
             else:
 
                 evicted_page = self._order.pop(0)
@@ -197,13 +334,23 @@ class VirtualMemoryManager:
 
                 assert frame is not None
 
+                # Invalidate stale TLB mapping
+                # BEFORE reusing the physical frame
+                if self._tlb is not None:
+
+                    tlb_invalidated_entry = (
+                        self._tlb.invalidate(
+                            evicted_page
+                        )
+                    )
+
                 self._page_table.unmap_page(
                     evicted_page
                 )
 
                 self._replacements += 1
 
-            # Load the missing page
+            # Load the requested page
             self._page_table.map_page(
                 page,
                 frame,
@@ -218,7 +365,7 @@ class VirtualMemoryManager:
                 logical_address
             )
 
-        # Step 3: Handle a page hit
+        # Step 4: Handle page hit
         else:
 
             hit = True
@@ -227,18 +374,30 @@ class VirtualMemoryManager:
 
             page = translation.page_number
 
-            # LRU updates recency on every hit
+            # RAM LRU must also update on TLB hits
             if self.strategy == "LRU":
 
                 self._order.remove(page)
 
                 self._order.append(page)
 
-        # Step 4: Return an immutable snapshot
+        # Step 5: Update TLB after a miss
+        if self._tlb is not None and tlb_hit is False:
+
+            tlb_evicted_entry = self._tlb.insert(
+                translation.page_number,
+                translation.frame_number,
+            )
+
+        # Step 6: Return an immutable snapshot
         return MemoryAccessResult(
             access_number=self.total_accesses,
             translation=translation,
             hit=hit,
             evicted_page=evicted_page,
             frames=self.frames,
+            tlb_hit=tlb_hit,
+            tlb_entries=self.tlb_entries,
+            tlb_evicted_entry=tlb_evicted_entry,
+            tlb_invalidated_entry=tlb_invalidated_entry,
         )
