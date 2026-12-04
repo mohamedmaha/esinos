@@ -1,0 +1,433 @@
+
+from esinos.memory.tlb_simulation import (
+    simulate_with_tlb,
+    compare_tlb_policies,
+)
+
+from esinos.ui.tlb_report import (
+    render_tlb_report,
+    render_tlb_comparison,
+)
+
+
+MAX_PAGES = 256
+MAX_FRAMES = 256
+MAX_PAGE_SIZE = 65536
+MAX_ADDRESSES = 128
+MAX_TLB_CAPACITY = 64
+
+
+TLB_STRATEGIES = {
+    "1": "FIFO",
+    "2": "LRU",
+}
+
+
+# ==========================================
+# INPUT VALIDATION
+# ==========================================
+
+def _read_integer(
+    prompt,
+    *,
+    minimum,
+    maximum,
+    input_fn,
+    output_fn,
+):
+
+    while True:
+
+        raw = input_fn(prompt).strip()
+
+        try:
+            value = int(raw)
+
+        except ValueError:
+
+            output_fn("Enter a valid integer.")
+            continue
+
+        if not minimum <= value <= maximum:
+
+            output_fn(
+                f"Enter a value between "
+                f"{minimum} and {maximum}."
+            )
+
+            continue
+
+        return value
+
+
+def _read_addresses(
+    *,
+    logical_memory_size,
+    input_fn,
+    output_fn,
+):
+
+    maximum = logical_memory_size - 1
+
+    while True:
+
+        raw = input_fn(
+            "Logical addresses (spaces or commas): "
+        ).strip()
+
+        tokens = raw.replace(",", " ").split()
+
+        if not tokens:
+
+            output_fn(
+                "Enter at least one logical address."
+            )
+
+            continue
+
+        if len(tokens) > MAX_ADDRESSES:
+
+            output_fn(
+                f"Maximum {MAX_ADDRESSES} addresses."
+            )
+
+            continue
+
+        try:
+
+            addresses = tuple(
+                int(token)
+                for token in tokens
+            )
+
+        except ValueError:
+
+            output_fn(
+                "Logical addresses must be integers."
+            )
+
+            continue
+
+        if any(
+            address < 0 or address > maximum
+            for address in addresses
+        ):
+
+            output_fn(
+                f"Logical addresses must be "
+                f"between 0 and {maximum}."
+            )
+
+            continue
+
+        return addresses
+
+
+def _read_ram_strategy(
+    *,
+    input_fn,
+    output_fn,
+):
+
+    while True:
+
+        output_fn("[1] RAM FIFO (default)")
+        output_fn("[2] RAM LRU")
+
+        choice = input_fn(
+            "RAM strategy: "
+        ).strip()
+
+        if choice in ("", "1"):
+
+            return "FIFO"
+
+        if choice == "2":
+
+            return "LRU"
+
+        output_fn(
+            "Invalid RAM strategy."
+        )
+
+
+def _read_tlb_capacity(
+    *,
+    input_fn,
+    output_fn,
+):
+
+    return _read_integer(
+        "TLB capacity: ",
+        minimum=1,
+        maximum=MAX_TLB_CAPACITY,
+        input_fn=input_fn,
+        output_fn=output_fn,
+    )
+
+
+def _read_configuration(
+    *,
+    input_fn,
+    output_fn,
+):
+
+    output_fn("")
+    output_fn("TLB SIMULATION CONFIGURATION")
+
+    page_count = _read_integer(
+        "Number of logical pages: ",
+        minimum=1,
+        maximum=MAX_PAGES,
+        input_fn=input_fn,
+        output_fn=output_fn,
+    )
+
+    frame_count = _read_integer(
+        "Number of physical frames: ",
+        minimum=1,
+        maximum=MAX_FRAMES,
+        input_fn=input_fn,
+        output_fn=output_fn,
+    )
+
+    page_size = _read_integer(
+        "Page size in bytes: ",
+        minimum=1,
+        maximum=MAX_PAGE_SIZE,
+        input_fn=input_fn,
+        output_fn=output_fn,
+    )
+
+    addresses = _read_addresses(
+        logical_memory_size=(
+            page_count * page_size
+        ),
+        input_fn=input_fn,
+        output_fn=output_fn,
+    )
+
+    ram_strategy = _read_ram_strategy(
+        input_fn=input_fn,
+        output_fn=output_fn,
+    )
+
+    tlb_capacity = _read_tlb_capacity(
+        input_fn=input_fn,
+        output_fn=output_fn,
+    )
+
+    return (
+        page_count,
+        frame_count,
+        page_size,
+        addresses,
+        ram_strategy,
+        tlb_capacity,
+    )
+
+
+# ==========================================
+# INTERACTIVE MENU
+# ==========================================
+
+def run_tlb_menu(
+    *,
+    input_fn=input,
+    output_fn=print,
+):
+    """Run the interactive TLB laboratory."""
+
+    try:
+
+        output_fn("")
+        output_fn(
+            "ESINOS | TLB LABORATORY"
+        )
+
+        (
+            page_count,
+            frame_count,
+            page_size,
+            addresses,
+            ram_strategy,
+            tlb_capacity,
+        ) = _read_configuration(
+            input_fn=input_fn,
+            output_fn=output_fn,
+        )
+
+        while True:
+
+            output_fn("")
+            output_fn("TLB MANAGEMENT MENU")
+            output_fn("=" * 60)
+
+            output_fn(
+                f"Logical Pages: {page_count}"
+            )
+
+            output_fn(
+                f"Physical Frames: {frame_count}"
+            )
+
+            output_fn(
+                f"Page Size: {page_size} B"
+            )
+
+            output_fn(
+                f"RAM Strategy: {ram_strategy}"
+            )
+
+            output_fn(
+                f"TLB Capacity: {tlb_capacity}"
+            )
+
+            output_fn(
+                f"Total Accesses: {len(addresses)}"
+            )
+
+            output_fn(
+                "Logical Addresses: "
+                + ", ".join(map(str, addresses))
+            )
+
+            output_fn("")
+            output_fn("[1] FIFO TLB Simulation")
+            output_fn("[2] LRU TLB Simulation")
+            output_fn("[3] Compare TLB Policies")
+            output_fn("[4] Change RAM Strategy")
+            output_fn("[5] Change TLB Capacity")
+            output_fn("[6] Change Full Configuration")
+            output_fn("[0] Back to Main Menu")
+
+            choice = input_fn(
+                "Select an option: "
+            ).strip()
+
+            # Common simulation configuration
+            parameters = {
+                "addresses": addresses,
+                "page_count": page_count,
+                "frame_count": frame_count,
+                "page_size": page_size,
+                "ram_strategy": ram_strategy,
+                "tlb_capacity": tlb_capacity,
+            }
+
+            # ==================================
+            # INDIVIDUAL TLB SIMULATION
+            # ==================================
+
+            if choice in TLB_STRATEGIES:
+
+                result = simulate_with_tlb(
+                    **parameters,
+                    tlb_strategy=(
+                        TLB_STRATEGIES[choice]
+                    ),
+                )
+
+                output_fn(
+                    render_tlb_report(result)
+                )
+
+            # ==================================
+            # POLICY COMPARISON
+            # ==================================
+
+            elif choice == "3":
+
+                fifo, lru = compare_tlb_policies(
+                    **parameters
+                )
+
+                output_fn(
+                    render_tlb_comparison(
+                        fifo,
+                        lru,
+                    )
+                )
+
+            # ==================================
+            # CHANGE RAM STRATEGY
+            # ==================================
+
+            elif choice == "4":
+
+                ram_strategy = (
+                    _read_ram_strategy(
+                        input_fn=input_fn,
+                        output_fn=output_fn,
+                    )
+                )
+
+                output_fn(
+                    f"RAM strategy updated: "
+                    f"{ram_strategy}"
+                )
+
+            # ==================================
+            # CHANGE TLB CAPACITY
+            # ==================================
+
+            elif choice == "5":
+
+                tlb_capacity = (
+                    _read_tlb_capacity(
+                        input_fn=input_fn,
+                        output_fn=output_fn,
+                    )
+                )
+
+                output_fn(
+                    f"TLB capacity updated: "
+                    f"{tlb_capacity}"
+                )
+
+            # ==================================
+            # CHANGE FULL CONFIGURATION
+            # ==================================
+
+            elif choice == "6":
+
+                (
+                    page_count,
+                    frame_count,
+                    page_size,
+                    addresses,
+                    ram_strategy,
+                    tlb_capacity,
+                ) = _read_configuration(
+                    input_fn=input_fn,
+                    output_fn=output_fn,
+                )
+
+                output_fn(
+                    "Configuration updated."
+                )
+
+            # ==================================
+            # EXIT AND INVALID OPTIONS
+            # ==================================
+
+            elif choice == "0":
+
+                output_fn(
+                    "Returning to main menu."
+                )
+
+                return
+
+            else:
+
+                output_fn(
+                    "Invalid option. "
+                    "Please try again."
+                )
+
+    except (EOFError, KeyboardInterrupt):
+
+        output_fn(
+            "\nReturning to main menu."
+        )

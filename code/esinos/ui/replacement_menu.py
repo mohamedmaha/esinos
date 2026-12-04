@@ -1,0 +1,404 @@
+
+from esinos.memory.fifo import simulate_fifo
+from esinos.memory.lru import simulate_lru
+from esinos.memory.optimal import simulate_optimal
+
+from esinos.memory.replacement_result import (
+    PageReplacementResult,
+)
+
+from esinos.memory.replacement_comparison import (
+    compare_replacement,
+    compare_frame_capacities,
+)
+
+from esinos.ui.replacement_report import (
+    render_replacement_comparison,
+    render_capacity_comparison,
+)
+
+
+MAX_REFERENCES = 128
+MAX_FRAMES = 64
+
+
+SIMULATORS = {
+    "1": simulate_fifo,
+    "2": simulate_lru,
+    "3": simulate_optimal,
+}
+
+
+# ==========================================
+# INPUT VALIDATION
+# ==========================================
+
+def _read_integer(
+    prompt,
+    *,
+    minimum,
+    maximum,
+    input_fn,
+    output_fn,
+):
+
+    while True:
+
+        raw = input_fn(prompt).strip()
+
+        try:
+            value = int(raw)
+
+        except ValueError:
+
+            output_fn("Enter a valid integer.")
+
+            continue
+
+        if not minimum <= value <= maximum:
+
+            output_fn(
+                f"Enter a value between "
+                f"{minimum} and {maximum}."
+            )
+
+            continue
+
+        return value
+
+
+def _read_references(
+    *,
+    input_fn,
+    output_fn,
+):
+    """Read non-negative page reference numbers."""
+
+    while True:
+
+        raw = input_fn(
+            "Page references (spaces or commas): "
+        ).strip()
+
+        tokens = raw.replace(",", " ").split()
+
+        if not tokens:
+
+            output_fn(
+                "Enter at least one page reference."
+            )
+
+            continue
+
+        if len(tokens) > MAX_REFERENCES:
+
+            output_fn(
+                f"Maximum {MAX_REFERENCES} references."
+            )
+
+            continue
+
+        try:
+
+            references = tuple(
+                int(token)
+                for token in tokens
+            )
+
+        except ValueError:
+
+            output_fn(
+                "Page references must be integers."
+            )
+
+            continue
+
+        if any(
+            page < 0
+            for page in references
+        ):
+
+            output_fn(
+                "Page references cannot be negative."
+            )
+
+            continue
+
+        return references
+
+
+def _read_configuration(
+    *,
+    input_fn,
+    output_fn,
+):
+
+    output_fn("")
+    output_fn("SIMULATION CONFIGURATION")
+
+    references = _read_references(
+        input_fn=input_fn,
+        output_fn=output_fn,
+    )
+
+    frame_count = _read_integer(
+        "Number of physical frames: ",
+        minimum=1,
+        maximum=MAX_FRAMES,
+        input_fn=input_fn,
+        output_fn=output_fn,
+    )
+
+    return references, frame_count
+
+
+# ==========================================
+# INDIVIDUAL SIMULATION REPORT
+# ==========================================
+
+def render_individual_replacement(
+    result: PageReplacementResult,
+) -> str:
+
+    if not isinstance(
+        result, PageReplacementResult
+    ):
+
+        raise TypeError(
+            "result must be a PageReplacementResult"
+        )
+
+    lines = [
+        "ESINOS | PAGE REPLACEMENT REPORT",
+        "=" * 72,
+        f"Algorithm: {result.algorithm}",
+        f"Physical Frames: {result.frame_count}",
+        "",
+        "PAGE REPLACEMENT TIMELINE",
+    ]
+
+    lines.append(
+        f"{'Step':>4} | "
+        f"{'Page':>6} | "
+        f"{'Frame':>6} | "
+        f"{'Status':>6} | "
+        f"{'Victim':>6} | Frames"
+    )
+
+    lines.append("-" * 72)
+
+    for step in result.steps:
+
+        status = (
+            "HIT" if step.hit else "FAULT"
+        )
+
+        victim = (
+            "-"
+            if step.evicted_page is None
+            else str(step.evicted_page)
+        )
+
+        frames = ", ".join(
+            "-"
+            if page is None
+            else str(page)
+            for page in step.frames
+        )
+
+        lines.append(
+            f"{step.step_number:>4} | "
+            f"{step.page:>6} | "
+            f"{step.frame_number:>6} | "
+            f"{status:>6} | "
+            f"{victim:>6} | "
+            f"[{frames}]"
+        )
+
+    final_frames = ", ".join(
+        "-"
+        if page is None
+        else str(page)
+        for page in result.final_frames
+    )
+
+    lines.extend([
+        "",
+        "SIMULATION STATISTICS",
+        f"Total References: {result.total_references}",
+        f"Page Hits: {result.page_hits}",
+        f"Page Faults: {result.page_faults}",
+        f"Replacements: {result.replacements}",
+        f"Hit Rate: {result.hit_rate:.2f}%",
+        f"Fault Rate: {result.fault_rate:.2f}%",
+        f"Final Frames: [{final_frames}]",
+    ])
+
+    return "\n".join(lines)
+
+
+# ==========================================
+# INTERACTIVE MENU
+# ==========================================
+
+def run_replacement_menu(
+    *,
+    input_fn=input,
+    output_fn=print,
+):
+    """Run the page replacement laboratory."""
+
+    try:
+
+        output_fn("")
+        output_fn(
+            "ESINOS | PAGE REPLACEMENT LABORATORY"
+        )
+
+        references, frame_count = (
+            _read_configuration(
+                input_fn=input_fn,
+                output_fn=output_fn,
+            )
+        )
+
+        while True:
+
+            output_fn("")
+            output_fn("PAGE REPLACEMENT MENU")
+            output_fn("=" * 50)
+
+            output_fn(
+                "References: "
+                + ", ".join(
+                    map(str, references)
+                )
+            )
+
+            output_fn(
+                f"Physical Frames: {frame_count}"
+            )
+
+            output_fn("")
+            output_fn("[1] FIFO Simulation")
+            output_fn("[2] LRU Simulation")
+            output_fn("[3] Optimal Simulation")
+            output_fn("[4] Compare All Algorithms")
+            output_fn("[5] Frame Capacity Analysis")
+            output_fn("[6] Change Configuration")
+            output_fn("[0] Back to Main Menu")
+
+            choice = input_fn(
+                "Select an option: "
+            ).strip()
+
+            # ==================================
+            # INDIVIDUAL SIMULATION
+            # ==================================
+
+            if choice in SIMULATORS:
+
+                simulator = SIMULATORS[choice]
+
+                result = simulator(
+                    references,
+                    frame_count,
+                )
+
+                output_fn(
+                    render_individual_replacement(
+                        result
+                    )
+                )
+
+            # ==================================
+            # ALGORITHM COMPARISON
+            # ==================================
+
+            elif choice == "4":
+
+                comparison = compare_replacement(
+                    references,
+                    frame_count,
+                )
+
+                output_fn(
+                    render_replacement_comparison(
+                        comparison
+                    )
+                )
+
+            # ==================================
+            # FRAME CAPACITY ANALYSIS
+            # ==================================
+
+            elif choice == "5":
+
+                minimum = _read_integer(
+                    "Minimum frames: ",
+                    minimum=1,
+                    maximum=MAX_FRAMES,
+                    input_fn=input_fn,
+                    output_fn=output_fn,
+                )
+
+                maximum = _read_integer(
+                    "Maximum frames: ",
+                    minimum=minimum,
+                    maximum=MAX_FRAMES,
+                    input_fn=input_fn,
+                    output_fn=output_fn,
+                )
+
+                comparisons = compare_frame_capacities(
+                    references,
+                    minimum,
+                    maximum,
+                )
+
+                output_fn(
+                    render_capacity_comparison(
+                        comparisons
+                    )
+                )
+
+            # ==================================
+            # CHANGE CONFIGURATION
+            # ==================================
+
+            elif choice == "6":
+
+                references, frame_count = (
+                    _read_configuration(
+                        input_fn=input_fn,
+                        output_fn=output_fn,
+                    )
+                )
+
+                output_fn(
+                    "Configuration updated."
+                )
+
+            # ==================================
+            # EXIT AND INVALID OPTIONS
+            # ==================================
+
+            elif choice == "0":
+
+                output_fn(
+                    "Returning to main menu."
+                )
+
+                return
+
+            else:
+
+                output_fn(
+                    "Invalid option. Please try again."
+                )
+
+    except (EOFError, KeyboardInterrupt):
+
+        output_fn(
+            "\nReturning to main menu."
+        )
