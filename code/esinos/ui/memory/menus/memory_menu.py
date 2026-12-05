@@ -77,15 +77,89 @@ def run_memory_menu(
     input_fn: Callable[[str], str] = input,
     output_fn: Callable[[str], None] = print,
 ) -> None:
-    """
-    Run an interactive contiguous-memory session.
+    """Run a contiguous-memory session."""
 
-    Allocations are preserved until the user
-    returns to the main menu.
-    """
+    from rich.text import Text
+
+    from esinos.ui.common.layout import process_palette
+    from esinos.ui.common.navigation import breadcrumb
+    from esinos.ui.common.messages import status_message
+
+    from esinos.ui.memory.reports.memory_map import (
+        build_visual_memory_map,
+    )
+
+    console = interactive_memory_console(
+        input_fn, output_fn
+    )
+
+    # Remember process colors throughout the session.
+
+    seen_pids = []
+
+    def notify(message, level="info"):
+
+        if console is None:
+            output_fn(message)
+        else:
+            console.print(
+                status_message(message, level=level),
+                width=min(console.width, 112),
+            )
+
+    def display_map():
+
+        if console is None:
+
+            output_fn("\n" + render_memory_map(manager))
+
+        else:
+
+            for block in manager.blocks:
+
+                if (
+                    not block.is_free
+                    and block.pid not in seen_pids
+                ):
+                    seen_pids.append(block.pid)
+
+            console.print()
+
+            console.print(
+                build_visual_memory_map(
+                    manager,
+                    width=min(console.width, 112),
+                    palette=process_palette(seen_pids),
+                )
+            )
+
+            console.print()
 
     try:
-        output_fn("\nESINOS - MEMORY MANAGEMENT")
+
+        if console is None:
+
+            output_fn("\nESINOS - MEMORY MANAGEMENT")
+
+        else:
+
+            console.print()
+            console.print(
+                breadcrumb("Memory Management", "Setup")
+            )
+            console.print(
+                Text(
+                    "Physical Memory Configuration",
+                    style="memory",
+                )
+            )
+            console.print(
+                Text(
+                    "Define the capacity of the simulated RAM.",
+                    style="muted",
+                )
+            )
+            console.print()
 
         capacity = _read_positive_integer(
             "Memory capacity (bytes): ",
@@ -95,24 +169,37 @@ def run_memory_menu(
 
         manager = MemoryManager(capacity)
 
-        output_fn("\n" + render_memory_map(manager))
+        display_map()
 
         while True:
-            output_fn("\nESINOS - MEMORY MANAGEMENT")
-            output_fn("[1] Allocate Memory")
-            output_fn("[2] Release Memory")
-            output_fn("[3] Show Memory Map")
-            output_fn("[0] Back to Main Menu")
+
+            if console is None:
+
+                output_fn("\nESINOS - MEMORY MANAGEMENT")
+                output_fn("[1] Allocate Memory")
+                output_fn("[2] Release Memory")
+                output_fn("[3] Show Memory Map")
+                output_fn("[0] Back to Main Menu")
+
+            else:
+
+                console.print(
+                    build_memory_navigation(),
+                    width=min(console.width, 112),
+                )
 
             choice = input_fn(
                 "Select an option: "
             ).strip()
 
             if choice == "0":
-                output_fn("Returning to main menu.")
+
+                notify("Returning to main menu.")
+
                 return
 
             elif choice == "1":
+
                 pid = _read_pid(
                     input_fn, output_fn
                 )
@@ -128,6 +215,7 @@ def run_memory_menu(
                 )
 
                 try:
+
                     block = manager.allocate(
                         pid,
                         size,
@@ -135,57 +223,144 @@ def run_memory_menu(
                     )
 
                 except ValueError as error:
-                    output_fn(
-                        f"Allocation error: {error}"
+
+                    notify(
+                        f"Allocation error: {error}",
+                        "error",
                     )
 
                 else:
+
                     if block is None:
-                        output_fn(
+
+                        notify(
                             "Allocation failed: no contiguous "
-                            "free block large enough."
+                            "free block large enough.",
+                            "warning",
                         )
+
                     else:
-                        output_fn(
+
+                        notify(
                             f"Allocated {pid}: "
                             f"[{block.start}, {block.end}) "
-                            f"using {strategy}."
+                            f"using {strategy}.",
+                            "success",
                         )
 
-                output_fn(
-                    "\n" + render_memory_map(manager)
-                )
+                display_map()
 
             elif choice == "2":
+
                 pid = _read_pid(
                     input_fn, output_fn
                 )
 
                 try:
+
                     manager.release(pid)
 
                 except KeyError:
-                    output_fn(
-                        f"No allocation found for PID {pid}."
+
+                    notify(
+                        f"No allocation found for PID {pid}.",
+                        "error",
                     )
 
                 else:
-                    output_fn(f"Released {pid}.")
 
-                output_fn(
-                    "\n" + render_memory_map(manager)
-                )
+                    notify(
+                        f"Released {pid}.",
+                        "success",
+                    )
+
+                display_map()
 
             elif choice == "3":
-                output_fn(
-                    "\n" + render_memory_map(manager)
-                )
+
+                display_map()
 
             else:
-                output_fn(
-                    "Invalid option. Please try again."
+
+                notify(
+                    "Invalid option. Please try again.",
+                    "warning",
                 )
 
     except (EOFError, KeyboardInterrupt):
-        output_fn("\nReturning to main menu.")
+
+        if console is None:
+            output_fn("\nReturning to main menu.")
+        else:
+            notify("Returning to main menu.")
+
         return
+
+
+
+def interactive_memory_console(input_fn, output_fn):
+    """Select Rich only for a genuine terminal session."""
+
+    import builtins
+
+    from esinos.ui.common.console import create_console
+    from esinos.ui.common.layout import supports_visuals
+
+    if input_fn is not builtins.input:
+        return None
+
+    if output_fn is not builtins.print:
+        return None
+
+    if not supports_visuals():
+        return None
+
+    console = create_console()
+
+    if console.width < 48:
+        return None
+
+    return console
+
+
+def build_memory_navigation():
+
+    from rich import box
+    from rich.panel import Panel
+    from rich.table import Table
+    from rich.text import Text
+
+    table = Table.grid(
+        expand=True,
+        padding=(0, 1),
+        pad_edge=False,
+    )
+
+    table.add_column(width=4)
+    table.add_column(ratio=1)
+
+    operations = (
+        (1, "Allocate Memory"),
+        (2, "Release Memory"),
+        (3, "Show Memory Map"),
+        (0, "Back to Main Menu"),
+    )
+
+    for number, label in operations:
+
+        table.add_row(
+            Text(
+                f"[{number}]",
+                style="memory" if number else "muted",
+            ),
+            Text(label),
+        )
+
+    return Panel(
+        table,
+        title=Text("MEMORY OPERATIONS", style="memory"),
+        title_align="left",
+        border_style="border",
+        box=box.ROUNDED,
+        padding=(0, 1),
+    )
