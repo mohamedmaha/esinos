@@ -62,7 +62,12 @@ def run_scheduling_demo(algorithm: str) -> None:
     )
 
     print()
-    print(report)
+    from esinos.ui.scheduling.reports.gantt_visual import (
+        show_execution_timeline,
+    )
+
+    if not show_execution_timeline(summary, report):
+        print(report)
     print()
 
 
@@ -152,7 +157,12 @@ def run_rr_demo(quantum: int = 3) -> None:
     print()
     print(f"Time quantum: {quantum}")
     print()
-    print(report)
+    from esinos.ui.scheduling.reports.gantt_visual import (
+        show_execution_timeline,
+    )
+
+    if not show_execution_timeline(summary, report):
+        print(report)
     print()
 
 
@@ -246,7 +256,12 @@ def run_priority_demo() -> None:
     print("Priority Scheduling (Non-Preemptive)")
     print("Priority rule: lower number = higher priority")
     print()
-    print(report)
+    from esinos.ui.scheduling.reports.gantt_visual import (
+        show_execution_timeline,
+    )
+
+    if not show_execution_timeline(summary, report):
+        print(report)
     print()
 
 
