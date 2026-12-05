@@ -270,12 +270,61 @@ def run_virtual_memory_menu(
 ):
     """Run the virtual memory laboratory."""
 
+    from rich.text import Text
+
+    from esinos.ui.common.console import (
+        get_interactive_console,
+    )
+
+    from esinos.ui.common.messages import status_message
+
+    from esinos.ui.memory.reports.virtual_memory_report import (
+        build_visual_virtual_memory,
+        build_visual_vm_comparison,
+        build_vm_navigation,
+    )
+
+    console = get_interactive_console(input_fn, output_fn)
+
+    def width():
+        return min(console.width, 112)
+
+    def display(renderable):
+        console.print()
+        console.print(renderable, width=width())
+        console.print()
+
+    def config_output(message):
+        if console is None:
+            output_fn(message)
+        elif not message:
+            console.print()
+        elif message == "VIRTUAL MEMORY CONFIGURATION":
+            console.print(
+                Text("Virtual Memory Configuration", style="memory"),
+                width=width(),
+            )
+        else:
+            console.print(
+                status_message(message, level="warning"),
+                width=width(),
+            )
+
+
     try:
 
-        output_fn("")
-        output_fn(
-            "ESINOS | VIRTUAL MEMORY LABORATORY"
-        )
+        if console is None:
+            output_fn("")
+            output_fn(
+                "ESINOS | VIRTUAL MEMORY LABORATORY"
+            )
+        else:
+            console.print()
+            console.print(
+                Text("ESINOS / Memory Management / Virtual Memory",
+                     style="memory"),
+                width=width(),
+            )
 
         (
             page_count,
@@ -284,49 +333,59 @@ def run_virtual_memory_menu(
             addresses,
         ) = _read_configuration(
             input_fn=input_fn,
-            output_fn=output_fn,
+            output_fn=config_output,
         )
 
         while True:
 
-            output_fn("")
-            output_fn("VIRTUAL MEMORY MENU")
-            output_fn("=" * 50)
+            if console is not None:
+                display(
+                    build_vm_navigation(
+                        page_count, frame_count,
+                        page_size, addresses,
+                        width=width(),
+                    )
+                )
+            else:
+                output_fn("")
+                output_fn("VIRTUAL MEMORY MENU")
+                output_fn("=" * 50)
 
-            output_fn(
-                f"Logical Pages: {page_count}"
-            )
+                output_fn(
+                    f"Logical Pages: {page_count}"
+                )
 
-            output_fn(
-                f"Physical Frames: {frame_count}"
-            )
+                output_fn(
+                    f"Physical Frames: {frame_count}"
+                )
 
-            output_fn(
-                f"Page Size: {page_size} B"
-            )
+                output_fn(
+                    f"Page Size: {page_size} B"
+                )
 
-            output_fn(
-                f"Virtual Memory: "
-                f"{page_count * page_size} B"
-            )
+                output_fn(
+                    f"Virtual Memory: "
+                    f"{page_count * page_size} B"
+                )
 
-            output_fn(
-                f"Physical Memory: "
-                f"{frame_count * page_size} B"
-            )
+                output_fn(
+                    f"Physical Memory: "
+                    f"{frame_count * page_size} B"
+                )
 
-            output_fn(
-                "Logical Addresses: "
-                + ", ".join(map(str, addresses))
-            )
+                output_fn(
+                    "Logical Addresses: "
+                    + ", ".join(map(str, addresses))
+                )
 
-            output_fn("")
-            output_fn("[1] FIFO Virtual Memory")
-            output_fn("[2] LRU Virtual Memory")
-            output_fn("[3] Optimal Virtual Memory")
-            output_fn("[4] Compare All Strategies")
-            output_fn("[5] Change Configuration")
-            output_fn("[0] Back to Main Menu")
+                output_fn("")
+                output_fn("[1] FIFO Virtual Memory")
+                output_fn("[2] LRU Virtual Memory")
+                output_fn("[3] Optimal Virtual Memory")
+                output_fn("[4] Compare All Strategies")
+                output_fn("[5] Change Configuration")
+                output_fn("[0] Back to Main Menu")
+
 
             choice = input_fn(
                 "Select an option: "
@@ -346,11 +405,14 @@ def run_virtual_memory_menu(
                     strategy=STRATEGIES[choice],
                 )
 
-                output_fn(
-                    render_virtual_memory_report(
-                        result
+                if console is not None:
+                    display(build_visual_virtual_memory(result, width=width()))
+                else:
+                    output_fn(
+                        render_virtual_memory_report(
+                            result
+                        )
                     )
-                )
 
             # ==================================
             # STRATEGY COMPARISON
@@ -371,9 +433,12 @@ def run_virtual_memory_menu(
                     )
                 )
 
-                output_fn(
-                    _render_comparison(results)
-                )
+                if console is not None:
+                    display(build_visual_vm_comparison(results, width=width()))
+                else:
+                    output_fn(
+                        _render_comparison(results)
+                    )
 
             # ==================================
             # CHANGE CONFIGURATION
@@ -388,12 +453,16 @@ def run_virtual_memory_menu(
                     addresses,
                 ) = _read_configuration(
                     input_fn=input_fn,
-                    output_fn=output_fn,
+                    output_fn=config_output,
                 )
 
-                output_fn(
-                    "Configuration updated."
-                )
+                if console is None:
+                    output_fn("Configuration updated.")
+                else:
+                    console.print(
+                        status_message("Configuration updated.", level="success"),
+                        width=width(),
+                    )
 
             # ==================================
             # EXIT AND INVALID OPTIONS
@@ -401,9 +470,13 @@ def run_virtual_memory_menu(
 
             elif choice == "0":
 
-                output_fn(
-                    "Returning to main menu."
-                )
+                if console is None:
+                    output_fn("Returning to main menu.")
+                else:
+                    console.print(
+                        status_message("Returning to main menu.", level="info"),
+                        width=width(),
+                    )
 
                 return
 
