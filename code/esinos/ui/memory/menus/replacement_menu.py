@@ -248,6 +248,24 @@ def run_replacement_menu(
 ):
     """Run the page replacement laboratory."""
 
+    from esinos.ui.common.console import (
+        get_interactive_console as _explorer_console_factory,
+    )
+
+    from esinos.ui.memory.step_explorer import (
+        run_step_explorer as _explore_last_result,
+    )
+
+    from esinos.ui.common.feedback import build_feedback
+
+    explorer_console = _explorer_console_factory(
+        input_fn,
+        output_fn,
+    )
+
+    last_result = None
+
+
     from rich.text import Text
 
     from esinos.ui.common.console import (
@@ -352,9 +370,41 @@ def run_replacement_menu(
                 output_fn("[0] Back to Main Menu")
 
 
+            if explorer_console is not None:
+                if last_result is not None:
+                    explorer_console.print(
+                        "[S] Explore Last Simulation",
+                        style="memory", markup=False,
+                    )
+                else:
+                    explorer_console.print(
+                        "Run an individual simulation to unlock step exploration.",
+                        style="muted", markup=False,
+                    )
             choice = _esinos_prompt(input_fn, output_fn, 'memory',
                 "Select an option: "
             ).strip()
+
+            if explorer_console is not None and choice.lower() == "s":
+                if last_result is None:
+                    explorer_console.print(
+                        build_feedback(
+                            "Run an individual simulation first.",
+                            level="warning",
+                        )
+                    )
+                else:
+                    _explore_last_result(
+                        last_result,
+                        console=explorer_console,
+                        input_fn=input_fn,
+                        output_fn=output_fn,
+                    )
+                continue
+
+            if choice in ('6',):
+                last_result = None
+
 
             # ==================================
             # INDIVIDUAL SIMULATION
@@ -368,6 +418,7 @@ def run_replacement_menu(
                     references,
                     frame_count,
                 )
+                last_result = result
 
                 if console is not None:
 
