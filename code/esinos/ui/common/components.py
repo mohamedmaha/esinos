@@ -1,14 +1,47 @@
-"""Reusable terminal presentation components."""
+
+"""Reusable terminal presentation components for ESINOS.
+
+This module centralizes the creation of styled panels and
+performance metric tables to maintain a consistent visual
+identity across the terminal interface.
+
+Components return Rich renderables without printing directly,
+allowing callers to control where and how they are displayed.
+"""
+
+from collections.abc import Iterable
 
 from rich import box
+from rich.console import RenderableType
 from rich.panel import Panel
+from rich.style import StyleType
 from rich.table import Table
 from rich.text import Text
 
 
-def make_panel(title, content, *, style="brand"):
-    """Create a titled ESINOS panel."""
+# ============================================================
+# TITLED PANEL
+# ============================================================
 
+
+def make_panel(
+    title: str,
+    content: RenderableType,
+    *,
+    style: StyleType = "brand",
+) -> Panel:
+    """Create a styled ESINOS panel.
+
+    Args:
+        title: Panel heading displayed in the upper-left corner.
+        content: Text or another Rich-compatible renderable.
+        style: Rich style applied to the title and border.
+
+    Returns:
+        A rounded panel with consistent internal padding.
+    """
+
+    # Render plain strings literally without interpreting Rich markup.
     if isinstance(content, str):
         content = Text(content)
 
@@ -22,8 +55,25 @@ def make_panel(title, content, *, style="brand"):
     )
 
 
-def make_metrics(metrics):
-    """Create a compact table of performance indicators."""
+# ============================================================
+# PERFORMANCE METRICS TABLE
+# ============================================================
+
+
+def make_metrics(
+    metrics: Iterable[tuple[object, object]],
+) -> Table:
+    """Create a compact table of performance indicators.
+
+    Args:
+        metrics: Iterable of label-value pairs.
+
+    Returns:
+        A two-column Rich table with right-aligned metric values.
+
+    Rows preserve the original input order. Labels and values
+    are converted to plain text before rendering.
+    """
 
     table = Table(
         box=box.SIMPLE,
@@ -35,6 +85,7 @@ def make_metrics(metrics):
     table.add_column("Metric")
     table.add_column("Value", justify="right")
 
+    # Convert values to Text objects to preserve literal content.
     for label, value in metrics:
         table.add_row(
             Text(str(label)),
