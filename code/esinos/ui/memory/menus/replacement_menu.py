@@ -13,6 +13,8 @@ from esinos.ui.memory.reports.replacement_report import (
     render_capacity_comparison,
 )
 
+from esinos.ui.common.prompts import read_prompt as _esinos_prompt
+
 
 MAX_REFERENCES = 128
 MAX_FRAMES = 64
@@ -40,7 +42,7 @@ def _read_integer(
 
     while True:
 
-        raw = input_fn(prompt).strip()
+        raw = _esinos_prompt(input_fn, output_fn, 'memory', prompt).strip()
 
         try:
             value = int(raw)
@@ -72,7 +74,7 @@ def _read_references(
 
     while True:
 
-        raw = input_fn(
+        raw = _esinos_prompt(input_fn, output_fn, 'memory',
             "Page references (spaces or commas): "
         ).strip()
 
@@ -348,7 +350,7 @@ def run_replacement_menu(
                 output_fn("[0] Back to Main Menu")
 
 
-            choice = input_fn(
+            choice = _esinos_prompt(input_fn, output_fn, 'memory',
                 "Select an option: "
             ).strip()
 

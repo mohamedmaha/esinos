@@ -2,6 +2,8 @@ from collections.abc import Callable
 
 from esinos.scheduling.models.process import Process
 
+from esinos.ui.common.prompts import read_prompt as _esinos_prompt
+
 
 MAX_CUSTOM_PROCESSES = 20
 
@@ -18,7 +20,7 @@ def read_integer(
     """Read and validate an integer interactively."""
 
     while True:
-        raw = input_fn(prompt).strip()
+        raw = _esinos_prompt(input_fn, output_fn, 'cpu', prompt).strip()
 
         # An empty answer can select a default value.
         if raw == "" and default is not None:

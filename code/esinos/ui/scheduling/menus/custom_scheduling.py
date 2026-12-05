@@ -17,6 +17,8 @@ from esinos.ui.scheduling.menus.process_input import (
     read_integer,
 )
 
+from esinos.ui.common.prompts import read_prompt as _esinos_prompt
+
 
 def run_custom_scheduling(
     *,
@@ -63,7 +65,7 @@ def run_custom_scheduling(
                 output_fn("[5] Compare all four algorithms")
                 output_fn("[0] Back to Main Menu")
 
-            choice = input_fn(
+            choice = _esinos_prompt(input_fn, output_fn, 'cpu',
                 "Select an algorithm: "
             ).strip()
 

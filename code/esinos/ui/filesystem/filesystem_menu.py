@@ -17,6 +17,8 @@ from esinos.ui.filesystem.filesystem_report import (
     render_consistency_report,
 )
 
+from esinos.ui.common.prompts import read_prompt as _esinos_prompt
+
 
 DEFAULT_DISK_PATH = Path("esinos.disk")
 MENU_WIDTH = 64
@@ -79,8 +81,8 @@ def _show_inode(inode, output_fn) -> None:
 
 
 def _create_file(fs, input_fn, output_fn, *, visual=None) -> None:
-    name = input_fn("Filename: ")
-    content = input_fn("File content: ").encode("utf-8")
+    name = _esinos_prompt(input_fn, output_fn, 'filesystem', "Filename: ")
+    content = _esinos_prompt(input_fn, output_fn, 'filesystem', "File content: ").encode("utf-8")
 
     inode = fs.create_file(name, content)
 
@@ -104,7 +106,7 @@ def _create_file(fs, input_fn, output_fn, *, visual=None) -> None:
 
 
 def _read_file(fs, input_fn, output_fn, *, visual=None) -> None:
-    name = input_fn("Filename: ")
+    name = _esinos_prompt(input_fn, output_fn, 'filesystem', "Filename: ")
 
     content = fs.read_file(name)
 
@@ -142,8 +144,8 @@ def _read_file(fs, input_fn, output_fn, *, visual=None) -> None:
 
 
 def _write_file(fs, input_fn, output_fn, *, visual=None) -> None:
-    name = input_fn("Filename: ")
-    content = input_fn("New file content: ").encode("utf-8")
+    name = _esinos_prompt(input_fn, output_fn, 'filesystem', "Filename: ")
+    content = _esinos_prompt(input_fn, output_fn, 'filesystem', "New file content: ").encode("utf-8")
 
     inode = fs.write_file(name, content)
 
@@ -167,7 +169,7 @@ def _write_file(fs, input_fn, output_fn, *, visual=None) -> None:
 
 
 def _delete_file(fs, input_fn, output_fn, *, visual=None) -> None:
-    name = input_fn("Filename: ")
+    name = _esinos_prompt(input_fn, output_fn, 'filesystem', "Filename: ")
 
     # Validate that the file exists before confirmation.
     fs.get_inode(name)
@@ -185,7 +187,7 @@ def _delete_file(fs, input_fn, output_fn, *, visual=None) -> None:
             "warning",
         )
 
-    confirmation = input_fn(
+    confirmation = _esinos_prompt(input_fn, output_fn, 'filesystem',
         f"Delete {name!r}? [y/N]: "
     ).strip().lower()
 
@@ -251,7 +253,7 @@ def _format_disk(fs, input_fn, output_fn, *, visual=None) -> None:
             "error",
         )
 
-    confirmation = input_fn(
+    confirmation = _esinos_prompt(input_fn, output_fn, 'filesystem',
         "Type FORMAT to confirm: "
     )
 
@@ -388,7 +390,7 @@ def run_filesystem_menu(
             else:
                 show_home(path)
 
-            choice = input_fn(
+            choice = _esinos_prompt(input_fn, output_fn, 'filesystem',
                 "Select an option: "
             ).strip()
 

@@ -21,6 +21,8 @@ from esinos.ui.memory.menus.tlb_menu import run_tlb_menu
 from esinos.ui.memory.menus.eat_menu import run_eat_menu
 from esinos.ui.filesystem.filesystem_menu import run_filesystem_menu
 
+from esinos.ui.common.prompts import read_prompt as _esinos_prompt
+
 
 # ==================================================
 # CPU SCHEDULING DEMONSTRATIONS
@@ -383,7 +385,7 @@ def run_menu() -> int:
             print("=" * 64)
 
         try:
-            choice = input("Select an option: ").strip()
+            choice = _esinos_prompt(input, print, 'brand', "Select an option: ").strip()
 
             if choice == "0":
                 print("Exiting ESINOS.")
@@ -404,7 +406,7 @@ def run_menu() -> int:
                     else "Comparison RR quantum [default 2]: "
                 )
 
-                quantum_text = input(prompt).strip()
+                quantum_text = _esinos_prompt(input, print, 'brand', prompt).strip()
 
                 try:
                     quantum = (

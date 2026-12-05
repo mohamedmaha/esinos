@@ -7,6 +7,8 @@ from esinos.ui.memory.reports.tlb_report import (
     render_tlb_comparison,
 )
 
+from esinos.ui.common.prompts import read_prompt as _esinos_prompt
+
 
 MAX_PAGES = 256
 MAX_FRAMES = 256
@@ -36,7 +38,7 @@ def _read_integer(
 
     while True:
 
-        raw = input_fn(prompt).strip()
+        raw = _esinos_prompt(input_fn, output_fn, 'memory', prompt).strip()
 
         try:
             value = int(raw)
@@ -69,7 +71,7 @@ def _read_addresses(
 
     while True:
 
-        raw = input_fn(
+        raw = _esinos_prompt(input_fn, output_fn, 'memory',
             "Logical addresses (spaces or commas): "
         ).strip()
 
@@ -132,7 +134,7 @@ def _read_ram_strategy(
         output_fn("[1] RAM FIFO (default)")
         output_fn("[2] RAM LRU")
 
-        choice = input_fn(
+        choice = _esinos_prompt(input_fn, output_fn, 'memory',
             "RAM strategy: "
         ).strip()
 
@@ -331,7 +333,7 @@ def run_tlb_menu(
                 output_fn("[0] Back to Main Menu")
 
 
-            choice = input_fn(
+            choice = _esinos_prompt(input_fn, output_fn, 'memory',
                 "Select an option: "
             ).strip()
 

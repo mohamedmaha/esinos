@@ -4,6 +4,8 @@ from collections.abc import Callable
 from esinos.memory.allocation.manager import MemoryManager
 from esinos.ui.memory.reports.memory_map import render_memory_map
 
+from esinos.ui.common.prompts import read_prompt as _esinos_prompt
+
 
 def _read_positive_integer(
     prompt: str,
@@ -13,7 +15,7 @@ def _read_positive_integer(
     """Read a strictly positive integer."""
 
     while True:
-        raw = input_fn(prompt).strip()
+        raw = _esinos_prompt(input_fn, output_fn, 'memory', prompt).strip()
 
         try:
             value = int(raw)
@@ -35,7 +37,7 @@ def _read_pid(
     """Read a non-empty process identifier."""
 
     while True:
-        pid = input_fn("Process PID: ").strip()
+        pid = _esinos_prompt(input_fn, output_fn, 'memory', "Process PID: ").strip()
 
         if pid:
             return pid
@@ -56,7 +58,7 @@ def _read_strategy(
     }
 
     while True:
-        choice = input_fn(
+        choice = _esinos_prompt(input_fn, output_fn, 'memory',
             "Strategy [1=First, 2=Best, 3=Worst] "
             "(default 1): "
         ).strip()
@@ -188,7 +190,7 @@ def run_memory_menu(
                     width=min(console.width, 112),
                 )
 
-            choice = input_fn(
+            choice = _esinos_prompt(input_fn, output_fn, 'memory',
                 "Select an option: "
             ).strip()
 

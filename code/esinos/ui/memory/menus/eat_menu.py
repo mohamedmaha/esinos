@@ -17,6 +17,8 @@ from esinos.ui.memory.menus.tlb_menu import (
     read_tlb_configuration,
 )
 
+from esinos.ui.common.prompts import read_prompt as _esinos_prompt
+
 
 DEFAULT_MEMORY_ACCESS_NS = 100.0
 DEFAULT_TLB_LOOKUP_NS = 10.0
@@ -42,7 +44,7 @@ def _read_number(
 
     while True:
 
-        raw = input_fn(prompt).strip()
+        raw = _esinos_prompt(input_fn, output_fn, 'memory', prompt).strip()
 
         if raw == "" and default is not None:
 
@@ -358,7 +360,7 @@ def run_eat_menu(
                 output_fn("[6] Change Memory Configuration")
                 output_fn("[0] Back to Main Menu")
 
-            choice = input_fn(
+            choice = _esinos_prompt(input_fn, output_fn, 'memory',
                 "Select an option: "
             ).strip()
 
