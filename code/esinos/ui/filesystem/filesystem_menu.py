@@ -190,6 +190,8 @@ def run_filesystem_menu(
     from esinos.ui.filesystem.filesystem_report import (
         build_filesystem_home,
         build_visual_file_listing,
+        build_visual_inode_table,
+        build_visual_disk_map,
     )
 
     console = get_interactive_console(input_fn, output_fn)
@@ -280,10 +282,16 @@ def run_filesystem_menu(
 
                 elif choice in reports:
                     fs = FileSystem.open(path)
-                    if choice == "5" and console is not None:
+                    visual_reports = {
+                        "5": build_visual_file_listing,
+                        "6": build_visual_inode_table,
+                        "8": build_visual_disk_map,
+                    }
+
+                    if console is not None and choice in visual_reports:
 
                         display(
-                            build_visual_file_listing(
+                            visual_reports[choice](
                                 fs,
                                 width=width(),
                             )

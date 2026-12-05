@@ -1025,3 +1025,906 @@ def build_filesystem_home(
         Group(*elements),
         width=width,
     )
+
+
+
+from esinos.filesystem.storage.superblock import (
+    BLOCK_SIZE,
+    INODE_COUNT,
+    INODE_SIZE,
+    DIRECT_POINTERS,
+    DATA_BLOCK_COUNT,
+    DISK_SIZE,
+)
+
+from esinos.filesystem.metadata.inode import (
+    Inode,
+    UNUSED_POINTER,
+    RESERVED_SIZE,
+)
+
+from esinos.ui.common.layout import process_palette
+
+
+DISK_REGIONS = (
+    ("Superblock", 0, SUPERBLOCK_SIZE, "#F87171"),
+    ("Block Bitmap", BITMAP_OFFSET, BITMAP_SIZE, "#FBBF24"),
+    ("Inode Table", INODE_TABLE_OFFSET, INODE_TABLE_SIZE, "#60A5FA"),
+    ("Root Directory", DIRECTORY_OFFSET, DIRECTORY_SIZE, "#C084FC"),
+    ("Data Area", DATA_OFFSET, DATA_SIZE, "#2DD4BF"),
+)
+
+
+def inode_label(number):
+
+    return f"I{number:02d}"
+
+
+def block_label(number):
+
+    return f"B{number:03d}"
+
+
+def inode_palette():
+
+    return process_palette(
+        [inode_label(i) for i in range(INODE_COUNT)]
+    )
+
+
+def block_disk_offset(block):
+
+    if type(block) is not int:
+        raise TypeError("Block number must be an integer.")
+
+    if not 0 <= block < DATA_BLOCK_COUNT:
+        raise ValueError("Invalid data block number.")
+
+    return DATA_OFFSET + block * BLOCK_SIZE
+
+
+# ==================================================
+# 3. RESPONSIVE INODE ALLOCATION MAP
+# ==================================================
+
+def build_inode_allocation_map(fs, *, width=100):
+
+    _validate_filesystem(fs)
+
+    inodes = fs.get_inode_table()
+
+    palette = inode_palette()
+
+    columns = min(
+        8,
+        max(2, width // 15),
+    )
+
+    grid = Table.grid(
+        expand=True,
+        padding=(0, 1),
+        pad_edge=False,
+    )
+
+    for _ in range(columns):
+
+        grid.add_column(ratio=1)
+
+    panels = []
+
+    for inode in inodes:
+
+        label = inode_label(inode.inode_number)
+
+        color = (
+            palette[label]
+            if inode.allocated
+            else "muted"
+        )
+
+        panel = Panel(
+            Group(
+                Text(
+                    label,
+                    style=color,
+                    justify="center",
+                ),
+                Text(
+                    "USED" if inode.allocated else "FREE",
+                    style=(
+                        "success"
+                        if inode.allocated
+                        else "muted"
+                    ),
+                    justify="center",
+                ),
+                Text(
+                    f"{inode.block_count} block(s)",
+                    justify="center",
+                    style="muted",
+                ),
+            ),
+            border_style=(
+                color if inode.allocated else "border"
+            ),
+            box=box.ROUNDED,
+            padding=(0, 0),
+        )
+
+        panels.append(panel)
+
+    for start in range(0, len(panels), columns):
+
+        row = panels[start:start + columns]
+
+        row.extend(
+            Text("")
+            for _ in range(columns - len(row))
+        )
+
+        grid.add_row(*row)
+
+        if start + columns < len(panels):
+
+            grid.add_row(
+                *[Text("") for _ in range(columns)]
+            )
+
+    return grid
+
+
+# ==================================================
+# 4. COMPLETE CENTERED INODE INVENTORY
+# ==================================================
+
+def build_inode_inventory(fs, *, width=100):
+
+    _validate_filesystem(fs)
+
+    inodes = fs.get_inode_table()
+
+    names = {
+        entry.inode_number: entry.name
+        for entry in fs.list_files()
+    }
+
+    palette = inode_palette()
+
+    if width >= 90:
+
+        table = _fs_table(
+            "Inode",
+            "Status",
+            "Size (B)",
+            "Blocks",
+            "Direct Pointers",
+            "Filename",
+        )
+
+    else:
+
+        table = _fs_table(
+            "Inode",
+            "Metadata",
+            "Filename",
+        )
+
+    for inode in inodes:
+
+        label = inode_label(inode.inode_number)
+
+        name = names.get(inode.inode_number)
+
+        owner = (
+            _fs_filename(name)
+            if name is not None
+            else Text("-", style="muted")
+        )
+
+        pointers = (
+            ", ".join(map(str, inode.blocks))
+            if inode.blocks
+            else "-"
+        )
+
+        identifier = Text(
+            label,
+            style=(
+                palette[label]
+                if inode.allocated
+                else "muted"
+            ),
+        )
+
+        status = Text(
+            "USED" if inode.allocated else "FREE",
+            style=(
+                "success"
+                if inode.allocated
+                else "muted"
+            ),
+        )
+
+        if width >= 90:
+
+            table.add_row(
+                identifier,
+                status,
+                Text(str(inode.size)),
+                Text(str(inode.block_count)),
+                Text(pointers),
+                owner,
+            )
+
+        else:
+
+            metadata = Text()
+
+            metadata.append(status)
+
+            metadata.append(
+                f"\nSize: {inode.size} B"
+                f"\nBlocks: {inode.block_count}"
+                f"\nPointers: {pointers}"
+            )
+
+            table.add_row(
+                identifier,
+                metadata,
+                owner,
+            )
+
+    return table
+
+
+# ==================================================
+# 5. LOGICAL POINTER AND BLOCK MAPPING
+# ==================================================
+
+def build_inode_mapping(inode, filename, *, width=100):
+    """Inspect one allocated inode without reading file content."""
+
+    if not isinstance(inode, Inode):
+        raise TypeError("Expected an Inode instance.")
+
+    if not inode.allocated:
+        raise ValueError("Cannot inspect an unallocated file.")
+
+    palette = inode_palette()
+
+    identifier = inode_label(inode.inode_number)
+
+    color = palette[identifier]
+
+    # Preserve logical pointer order.
+    # Never sort the physical block numbers.
+
+    pointers = Table.grid(
+        expand=True,
+        padding=(0, 1),
+        pad_edge=False,
+    )
+
+    columns = 8 if width >= 90 else 4
+
+    for _ in range(columns):
+
+        pointers.add_column(ratio=1)
+
+    cells = []
+
+    for index in range(DIRECT_POINTERS):
+
+        allocated = index < inode.block_count
+
+        block = (
+            inode.blocks[index]
+            if allocated
+            else None
+        )
+
+        cells.append(
+            Panel(
+                Group(
+                    Text(
+                        f"PTR {index}",
+                        style="muted",
+                        justify="center",
+                    ),
+                    Text(
+                        block_label(block)
+                        if allocated
+                        else "UNUSED",
+                        style=color if allocated else "muted",
+                        justify="center",
+                    ),
+                ),
+                border_style=(
+                    color if allocated else "border"
+                ),
+                box=box.ROUNDED,
+                padding=(0, 0),
+            )
+        )
+
+    for start in range(0, len(cells), columns):
+
+        pointers.add_row(
+            *cells[start:start + columns]
+        )
+
+    details = _fs_table(
+        "Logical",
+        "Block",
+        "Disk Offset",
+        "Data (B)",
+        "Unused (B)",
+    )
+
+    for index, block in enumerate(inode.blocks):
+
+        # A file's final block may be partially used.
+
+        useful = min(
+            BLOCK_SIZE,
+            max(0, inode.size - index * BLOCK_SIZE),
+        )
+
+        unused = BLOCK_SIZE - useful
+
+        details.add_row(
+            Text(str(index)),
+            Text(block_label(block), style=color),
+            Text(str(block_disk_offset(block))),
+            Text(str(useful), style="filesystem"),
+            Text(
+                str(unused),
+                style="warning" if unused else "muted",
+            ),
+        )
+
+    metrics = metric_strip(
+        [
+            ("File Size", _fs_bytes(inode.size)),
+            ("Allocated", _fs_bytes(inode.allocated_space)),
+            (
+                "Fragmentation",
+                _fs_bytes(inode.internal_fragmentation),
+            ),
+        ],
+        width=width - 4,
+        accent="filesystem",
+    )
+
+    elements = [
+        _fs_filename(filename),
+        Text(
+            f"{identifier} / {inode.block_count} direct blocks",
+            style=color,
+        ),
+        Text(""),
+        metrics,
+        Text(""),
+        Text("DIRECT POINTERS", style="filesystem"),
+        pointers,
+    ]
+
+    if inode.block_count:
+
+        elements.extend([
+            Text(""),
+            Text("LOGICAL BLOCK ORDER", style="filesystem"),
+            details,
+            Text(
+                "Disk offset = data offset + block number * block size.",
+                style="muted",
+            ),
+        ])
+
+    else:
+
+        elements.extend([
+            Text(""),
+            Text(
+                "Empty file: inode allocated, no data blocks.",
+                style="muted",
+            ),
+        ])
+
+    return Panel(
+        Group(*elements),
+        title=Text(
+            f"FILE MAPPING / {identifier}",
+            style=color,
+        ),
+        title_align="left",
+        border_style=color,
+        box=box.ROUNDED,
+        padding=(1, 1),
+    )
+
+
+# ==================================================
+# 6. INODE BINARY FORMAT
+# ==================================================
+
+def build_inode_binary_format():
+
+    table = _fs_table(
+        "Field",
+        "Relative Offset",
+        "Size (B)",
+    )
+
+    fields = (
+        ("Allocation Status", 0, 4),
+        ("File Size", 4, 4),
+        ("Block Count", 8, 4),
+        (
+            "Direct Pointers",
+            12,
+            DIRECT_POINTERS * 4,
+        ),
+        (
+            "Reserved",
+            12 + DIRECT_POINTERS * 4,
+            RESERVED_SIZE,
+        ),
+    )
+
+    for name, offset, size in fields:
+
+        table.add_row(
+            Text(name),
+            Text(str(offset)),
+            Text(str(size)),
+        )
+
+    table.add_row(
+        Text("TOTAL", style="filesystem"),
+        Text("-"),
+        Text(
+            str(INODE_SIZE),
+            style="filesystem",
+        ),
+    )
+
+    return Group(
+        table,
+        Text(
+            "Encoding: little-endian unsigned integers.",
+            style="muted",
+        ),
+        Text(
+            f"Unused allocated-inode pointers: "
+            f"0x{UNUSED_POINTER:08X}",
+            style="muted",
+        ),
+        Text(
+            "Free inode records contain only zero bytes.",
+            style="muted",
+        ),
+    )
+
+
+# ==================================================
+# 7. COMPLETE INODE INSPECTOR
+# ==================================================
+
+def build_visual_inode_table(fs, *, width=100):
+
+    _validate_filesystem(fs)
+
+    width = min(width, 112)
+
+    stats = fs.get_statistics()
+
+    inodes = fs.get_inode_table()
+
+    names = {
+        entry.inode_number: entry.name
+        for entry in fs.list_files()
+    }
+
+    elements = [
+        _fs_header(
+            "Inode Inspector",
+            f"{INODE_COUNT} inode slots / "
+            f"{INODE_SIZE} B per record / "
+            f"{DIRECT_POINTERS} direct pointers",
+            "Inodes",
+        ),
+        Text(""),
+        metric_strip(
+            [
+                ("Total Inodes", stats.total_inodes),
+                ("Allocated", stats.used_inodes),
+                ("Available", stats.free_inodes),
+                ("Utilization", f"{stats.inode_utilization:.2f}%"),
+            ],
+            width=width,
+            accent="filesystem",
+        ),
+        Text(""),
+        section_title(
+            "01 / INODE ALLOCATION MAP",
+            style="filesystem",
+        ),
+        build_inode_allocation_map(
+            fs, width=width
+        ),
+        Text(""),
+        section_title(
+            "02 / INODE TABLE",
+            style="filesystem",
+        ),
+        build_inode_inventory(
+            fs, width=width
+        ),
+        Text(""),
+        section_title(
+            "03 / DIRECT BLOCK MAPPING",
+            style="filesystem",
+        ),
+    ]
+
+    allocated = [
+        inode for inode in inodes
+        if inode.allocated
+    ]
+
+    if not allocated:
+
+        elements.append(
+            Text(
+                "No allocated inodes.",
+                style="muted",
+            )
+        )
+
+    else:
+
+        for inode in allocated:
+
+            elements.extend([
+                build_inode_mapping(
+                    inode,
+                    names[inode.inode_number],
+                    width=width,
+                ),
+                Text(""),
+            ])
+
+    elements.extend([
+        Text(""),
+        section_title(
+            "04 / INODE BINARY FORMAT",
+            style="filesystem",
+        ),
+        build_inode_binary_format(),
+        Text(""),
+        status_message(
+            "Inode inspection completed.",
+            level="success",
+        ),
+    ])
+
+    return Constrain(
+        Group(*elements),
+        width=width,
+    )
+
+
+# ==================================================
+# 8. PROPORTIONAL BINARY DISK LAYOUT
+# ==================================================
+
+def disk_region_boundaries(width):
+
+    if type(width) is not int or width <= 0:
+        raise ValueError("Width must be a positive integer.")
+
+    addresses = [
+        start for _, start, _, _ in DISK_REGIONS
+    ] + [DISK_SIZE]
+
+    return tuple(
+        (2 * address * width + DISK_SIZE)
+        // (2 * DISK_SIZE)
+        for address in addresses
+    )
+
+
+def build_disk_layout(*, width=100):
+
+    chart_width = max(1, min(100, width - 4))
+
+    boundaries = disk_region_boundaries(chart_width)
+
+    bar = Text(no_wrap=True)
+
+    hidden = []
+
+    table = _fs_table(
+        "Region", "Size (B)", "Share"
+    )
+
+    for index, (name, _, size, color) in enumerate(
+        DISK_REGIONS
+    ):
+
+        cells = boundaries[index + 1] - boundaries[index]
+
+        if cells == 0:
+
+            hidden.append(name)
+
+        bar.append(
+            "█" * cells,
+            style=color,
+        )
+
+        table.add_row(
+            Text("■ " + name, style=color),
+            Text(str(size)),
+            Text(f"{size / DISK_SIZE:.2%}"),
+        )
+
+    elements = [
+        bar,
+        Text(
+            f"0 B | {DISK_SIZE:,} B total",
+            style="muted",
+        ),
+        Text(""),
+        table,
+    ]
+
+    if hidden:
+
+        elements.append(
+            Text(
+                "Below chart resolution: " + ", ".join(hidden),
+                style="warning",
+            )
+        )
+
+    elements.append(
+        Text(
+            "Exact region offsets are listed below.",
+            style="muted",
+        )
+    )
+
+    return Group(*elements)
+
+
+# ==================================================
+# 9. EXACT DISK REGION INVENTORY
+# ==================================================
+
+def build_disk_region_inventory():
+
+    table = _fs_table(
+        "Region",
+        "Start",
+        "End*",
+        "Size (B)",
+    )
+
+    for name, start, size, color in DISK_REGIONS:
+
+        table.add_row(
+            Text(name, style=color),
+            Text(str(start)),
+            Text(str(start + size)),
+            Text(str(size)),
+        )
+
+    table.add_row(
+        Text("TOTAL", style="filesystem"),
+        Text("0"),
+        Text(str(DISK_SIZE)),
+        Text(str(DISK_SIZE)),
+    )
+
+    return Group(
+        table,
+        Text(
+            "Address ranges: [start, end), end excluded.",
+            style="muted",
+        ),
+    )
+
+
+# ==================================================
+# 10. COMPLETE BLOCK OWNERSHIP MAP
+# ==================================================
+
+def build_block_ownership(fs, *, width=100):
+
+    _validate_filesystem(fs)
+
+    owners = fs.get_block_owners()
+
+    palette = inode_palette()
+
+    columns = 8 if width >= 90 else 4
+
+    grid = Table.grid(
+        expand=True,
+        padding=(0, 1),
+        pad_edge=False,
+    )
+
+    for _ in range(columns):
+
+        grid.add_column(
+            ratio=1,
+            justify="center",
+        )
+
+    for start in range(0, len(owners), columns):
+
+        row = []
+
+        for block in range(
+            start,
+            min(start + columns, len(owners)),
+        ):
+
+            owner = owners[block]
+
+            label = (
+                inode_label(owner)
+                if owner is not None
+                else "FREE"
+            )
+
+            row.append(
+                Panel(
+                    Group(
+                        Text(
+                            block_label(block),
+                            style="muted",
+                            justify="center",
+                        ),
+                        Text(
+                            label,
+                            style=(
+                                palette[label]
+                                if owner is not None
+                                else "muted"
+                            ),
+                            justify="center",
+                        ),
+                    ),
+                    border_style=(
+                        palette[label]
+                        if owner is not None
+                        else "border"
+                    ),
+                    box=box.ROUNDED,
+                    padding=(0, 0),
+                )
+            )
+
+        row.extend(
+            Text("")
+            for _ in range(columns - len(row))
+        )
+
+        grid.add_row(*row)
+
+    legend = _fs_table("Inode", "Filename")
+
+    entries = fs.list_files()
+
+    for entry in entries:
+
+        label = inode_label(entry.inode_number)
+
+        legend.add_row(
+            Text(label, style=palette[label]),
+            _fs_filename(entry.name),
+        )
+
+    elements = [
+        grid,
+        Text(""),
+        Text(
+            "FREE = unallocated data block.",
+            style="muted",
+        ),
+        Text(""),
+        Text("INODE OWNERS", style="filesystem"),
+    ]
+
+    if entries:
+
+        elements.append(legend)
+
+    else:
+
+        elements.append(
+            Text("No files.", style="muted")
+        )
+
+    return Group(*elements)
+
+
+# ==================================================
+# 11. COMPLETE PHYSICAL DISK DASHBOARD
+# ==================================================
+
+def build_visual_disk_map(fs, *, width=100):
+
+    _validate_filesystem(fs)
+
+    width = min(width, 112)
+
+    stats = fs.get_statistics()
+
+    superblock = fs.superblock
+
+    return Constrain(
+        Group(
+            _fs_header(
+                "Physical Disk Structure",
+                "Inode-based binary disk layout",
+                "Disk Map",
+            ),
+            Text(""),
+            Text(
+                f"Magic: {superblock.magic.decode('ascii')}"
+                f" / Format version: {superblock.version}"
+                " / Little-endian",
+                style="muted",
+            ),
+            Text(""),
+            metric_strip(
+                [
+                    ("Disk Image", _fs_bytes(stats.disk_size)),
+                    ("Metadata", _fs_bytes(stats.metadata_size)),
+                    ("Data Area", _fs_bytes(stats.data_capacity)),
+                    ("Block Size", _fs_bytes(stats.block_size)),
+                ],
+                width=width,
+                accent="filesystem",
+            ),
+            Text(""),
+            section_title(
+                "01 / BINARY DISK LAYOUT",
+                style="filesystem",
+            ),
+            build_disk_layout(width=width),
+            Text(""),
+            section_title(
+                "02 / REGION INVENTORY",
+                style="filesystem",
+            ),
+            build_disk_region_inventory(),
+            Text(""),
+            section_title(
+                "03 / DATA BLOCK OWNERSHIP",
+                style="filesystem",
+            ),
+            build_block_ownership(
+                fs, width=width
+            ),
+            Text(""),
+            section_title(
+                "04 / CAPACITY OVERVIEW",
+                style="filesystem",
+            ),
+            build_storage_overview(
+                stats, width=width
+            ),
+            Text(""),
+            status_message(
+                "Disk inspection completed.",
+                level="success",
+            ),
+        ),
+        width=width,
+    )
