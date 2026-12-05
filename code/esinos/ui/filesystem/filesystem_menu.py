@@ -78,20 +78,49 @@ def _show_inode(inode, output_fn) -> None:
     output_fn(f"Allocated Space: {inode.allocated_space} B")
 
 
-def _create_file(fs, input_fn, output_fn) -> None:
+def _create_file(fs, input_fn, output_fn, *, visual=None) -> None:
     name = input_fn("Filename: ")
     content = input_fn("File content: ").encode("utf-8")
 
     inode = fs.create_file(name, content)
 
+    if visual is not None:
+
+        from esinos.ui.filesystem.filesystem_report import (
+            build_file_operation_result,
+        )
+
+        visual(
+            build_file_operation_result,
+            "create",
+            name,
+            inode,
+        )
+
+        return
+
     output_fn("File created successfully.")
     _show_inode(inode, output_fn)
 
 
-def _read_file(fs, input_fn, output_fn) -> None:
+def _read_file(fs, input_fn, output_fn, *, visual=None) -> None:
     name = input_fn("Filename: ")
 
     content = fs.read_file(name)
+
+    if visual is not None:
+
+        from esinos.ui.filesystem.filesystem_report import (
+            build_file_content_viewer,
+        )
+
+        visual(
+            build_file_content_viewer,
+            name,
+            content,
+        )
+
+        return
 
     output_fn(f"File Size: {len(content)} B")
 
@@ -112,31 +141,86 @@ def _read_file(fs, input_fn, output_fn) -> None:
         output_fn(repr(text))
 
 
-def _write_file(fs, input_fn, output_fn) -> None:
+def _write_file(fs, input_fn, output_fn, *, visual=None) -> None:
     name = input_fn("Filename: ")
     content = input_fn("New file content: ").encode("utf-8")
 
     inode = fs.write_file(name, content)
 
+    if visual is not None:
+
+        from esinos.ui.filesystem.filesystem_report import (
+            build_file_operation_result,
+        )
+
+        visual(
+            build_file_operation_result,
+            "write",
+            name,
+            inode,
+        )
+
+        return
+
     output_fn("File updated successfully.")
     _show_inode(inode, output_fn)
 
 
-def _delete_file(fs, input_fn, output_fn) -> None:
+def _delete_file(fs, input_fn, output_fn, *, visual=None) -> None:
     name = input_fn("Filename: ")
 
     # Validate that the file exists before confirmation.
     fs.get_inode(name)
+
+    if visual is not None:
+
+        from esinos.ui.filesystem.filesystem_report import (
+            build_operation_notice,
+        )
+
+        visual(
+            build_operation_notice,
+            "DELETE FILE",
+            f"Delete {name!r} and release its inode and blocks.",
+            "warning",
+        )
 
     confirmation = input_fn(
         f"Delete {name!r}? [y/N]: "
     ).strip().lower()
 
     if confirmation != "y":
-        output_fn("Deletion cancelled.")
+        if visual is None:
+
+            output_fn("Deletion cancelled.")
+
+        else:
+
+            visual(
+                build_operation_notice,
+                "OPERATION CANCELLED",
+                "Deletion cancelled.",
+                "warning",
+            )
+
         return
 
     inode = fs.delete_file(name)
+
+    if visual is not None:
+
+        from esinos.ui.filesystem.filesystem_report import (
+            build_file_operation_result,
+        )
+
+        visual(
+            build_file_operation_result,
+            "delete",
+            name,
+            inode,
+        )
+
+        return
 
     output_fn("File deleted successfully.")
     output_fn(f"Released Inode: {inode.inode_number}")
@@ -144,20 +228,47 @@ def _delete_file(fs, input_fn, output_fn) -> None:
     output_fn(f"Recovered Space: {inode.allocated_space} B")
 
 
-def _format_disk(fs, input_fn, output_fn) -> None:
+def _format_disk(fs, input_fn, output_fn, *, visual=None) -> None:
     """Reset a valid disk after explicit confirmation."""
 
     # Verify the current image before requesting confirmation.
     fs.get_statistics()
 
-    output_fn("WARNING: All files on this virtual disk will be deleted.")
+    if visual is None:
+
+        output_fn("WARNING: All files on this virtual disk will be deleted.")
+
+    else:
+
+        from esinos.ui.filesystem.filesystem_report import (
+            build_operation_notice,
+        )
+
+        visual(
+            build_operation_notice,
+            "FORMAT VIRTUAL DISK",
+            f"WARNING: All files on {str(fs.path)!r} will be deleted.",
+            "error",
+        )
 
     confirmation = input_fn(
         "Type FORMAT to confirm: "
     )
 
     if confirmation != "FORMAT":
-        output_fn("Formatting cancelled.")
+        if visual is None:
+
+            output_fn("Formatting cancelled.")
+
+        else:
+
+            visual(
+                build_operation_notice,
+                "OPERATION CANCELLED",
+                "Formatting cancelled.",
+                "warning",
+            )
+
         return
 
     # Prepare a canonical, empty ESINOS image.
@@ -172,7 +283,18 @@ def _format_disk(fs, input_fn, output_fn) -> None:
     # Use the atomic persistence layer.
     replace_image(fs.path, image)
 
-    output_fn("Virtual disk formatted successfully.")
+    if visual is None:
+
+        output_fn("Virtual disk formatted successfully.")
+
+    else:
+
+        visual(
+            build_operation_notice,
+            "FORMAT COMPLETE",
+            "Virtual disk formatted successfully.",
+            "success",
+        )
 
 
 def run_filesystem_menu(
@@ -194,6 +316,8 @@ def run_filesystem_menu(
         build_visual_disk_map,
         build_visual_block_bitmap,
         build_visual_filesystem_statistics,
+        build_visual_consistency_report,
+        build_operation_notice,
     )
 
     console = get_interactive_console(input_fn, output_fn)
@@ -205,6 +329,12 @@ def run_filesystem_menu(
         console.print()
         console.print(renderable, width=width())
         console.print()
+
+    def visual(builder, *args):
+
+        display(
+            builder(*args, width=width())
+        )
 
     def show_home(path):
 
@@ -271,7 +401,20 @@ def run_filesystem_menu(
                 # normal file system opening is impossible.
                 if choice == "10":
                     report = check_filesystem(path)
-                    output_fn(render_consistency_report(report))
+                    if console is None:
+
+                        output_fn(
+                            render_consistency_report(report)
+                        )
+
+                    else:
+
+                        display(
+                            build_visual_consistency_report(
+                                report,
+                                width=width(),
+                            )
+                        )
 
                 elif choice in operations:
                     fs = FileSystem.open(path)
@@ -280,6 +423,11 @@ def run_filesystem_menu(
                         fs,
                         input_fn,
                         output_fn,
+                        visual=(
+                            visual
+                            if console is not None
+                            else None
+                        ),
                     )
 
                 elif choice in reports:
@@ -311,7 +459,18 @@ def run_filesystem_menu(
                     )
 
             except (OSError, ValueError, TypeError) as error:
-                output_fn(f"Error: {error}")
+                if console is None:
+
+                    output_fn(f"Error: {error}")
+
+                else:
+
+                    visual(
+                        build_operation_notice,
+                        "OPERATION FAILED",
+                        str(error),
+                        "error",
+                    )
 
     except (EOFError, KeyboardInterrupt):
         output_fn("\nReturning to main menu.")

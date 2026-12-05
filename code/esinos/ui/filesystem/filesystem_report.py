@@ -2512,3 +2512,542 @@ def build_visual_filesystem_statistics(fs, *, width=100):
         ),
         width=width,
     )
+
+
+
+def safe_fs_text(value):
+    """Escape control characters before terminal display."""
+
+    return "".join(
+        character
+        if character.isprintable()
+        else repr(character)[1:-1]
+        for character in str(value)
+    )
+
+
+# ==================================================
+# 3. OPERATION FEEDBACK
+# ==================================================
+
+def build_operation_notice(
+    title,
+    message,
+    level="warning",
+    *,
+    width=100,
+):
+
+    return Constrain(
+        Panel(
+            Text(
+                safe_fs_text(message),
+                overflow="fold",
+            ),
+            title=Text(title, style=level),
+            title_align="left",
+            border_style=level,
+            box=box.ROUNDED,
+            padding=(1, 1),
+        ),
+        width=min(width, 112),
+    )
+
+
+# ==================================================
+# 4. CREATE / UPDATE / DELETE RESULTS
+# ==================================================
+
+def build_file_operation_result(
+    action,
+    filename,
+    inode,
+    *,
+    width=100,
+):
+
+    if action not in ("create", "write", "delete"):
+        raise ValueError("Unknown file operation.")
+
+    width = min(width, 112)
+
+    deleted = action == "delete"
+
+    messages = {
+        "create": "File created successfully.",
+        "write": "File updated successfully.",
+        "delete": "File deleted successfully.",
+    }
+
+    titles = {
+        "create": "File Creation",
+        "write": "File Update",
+        "delete": "File Deletion",
+    }
+
+    metrics = [
+        (
+            "Released Inode" if deleted else "Assigned Inode",
+            inode_label(inode.inode_number),
+        ),
+        ("File Size", _fs_bytes(inode.size)),
+        (
+            "Recovered Space" if deleted else "Allocated Space",
+            _fs_bytes(inode.allocated_space),
+        ),
+        (
+            "Released Blocks" if deleted else "Direct Blocks",
+            str(inode.block_count),
+        ),
+    ]
+
+    elements = [
+        _fs_header(
+            titles[action],
+            "Completed file operation",
+            titles[action],
+        ),
+        Text(""),
+        status_message(
+            messages[action],
+            level="success",
+        ),
+        _fs_filename(filename),
+        Text(""),
+        metric_strip(
+            metrics,
+            width=width,
+            accent="filesystem",
+        ),
+        Text(""),
+        section_title(
+            "01 / RELEASED BLOCKS"
+            if deleted
+            else "01 / DIRECT BLOCK ALLOCATION",
+            style="filesystem",
+        ),
+    ]
+
+    if inode.blocks:
+
+        table = _fs_table(
+            "Logical",
+            "Physical Block",
+            "Useful Data (B)",
+            "Unused (B)",
+        )
+
+        for index, block in enumerate(inode.blocks):
+
+            useful = min(
+                BLOCK_SIZE,
+                max(0, inode.size - index * BLOCK_SIZE),
+            )
+
+            unused = BLOCK_SIZE - useful
+
+            table.add_row(
+                Text(str(index)),
+                Text(
+                    block_label(block),
+                    style="filesystem",
+                ),
+                Text(str(useful)),
+                Text(
+                    str(unused),
+                    style="warning" if unused else "muted",
+                ),
+            )
+
+        elements.append(table)
+
+    else:
+
+        elements.append(
+            Text(
+                "No data blocks associated with this file.",
+                style="muted",
+            )
+        )
+
+    elements.extend([
+        Text(""),
+        Text(
+            (
+                "Previous internal fragmentation: "
+                if deleted
+                else "Internal fragmentation: "
+            ) + _fs_bytes(inode.internal_fragmentation),
+            style="muted",
+        ),
+        Text(""),
+        Text(
+            "Released inode and data blocks are available for reuse."
+            if deleted
+            else "File metadata and content have been persisted.",
+            style="success",
+        ),
+    ])
+
+    return Constrain(
+        Group(*elements),
+        width=width,
+    )
+
+
+# ==================================================
+# 5. FILE CONTENT VIEWER
+# ==================================================
+
+def build_file_content_viewer(
+    filename,
+    content,
+    *,
+    width=100,
+):
+
+    if not isinstance(content, bytes):
+        raise TypeError("Expected file content as bytes.")
+
+    width = min(width, 112)
+
+    if not content:
+
+        encoding = "Empty"
+
+        preview = Text(
+            "File is empty.",
+            style="muted",
+        )
+
+    else:
+
+        try:
+
+            decoded = content.decode("utf-8")
+
+        except UnicodeDecodeError:
+
+            encoding = "Binary"
+
+            preview = Text(
+                "Binary file. See the hexadecimal representation.",
+                style="muted",
+            )
+
+        else:
+
+            encoding = "UTF-8"
+
+            # No markup interpretation and no active control
+            # characters in the displayed file content.
+
+            preview = Text(
+                repr(decoded),
+                overflow="fold",
+            )
+
+    elements = [
+        _fs_header(
+            "File Content Viewer",
+            "Read-only file inspection",
+            "Read File",
+        ),
+        Text(""),
+        _fs_filename(filename),
+        Text(""),
+        metric_strip(
+            [
+                ("File Size", _fs_bytes(len(content))),
+                ("Encoding", encoding),
+            ],
+            width=width,
+            accent="filesystem",
+        ),
+        Text(""),
+        Panel(
+            preview,
+            title=Text(
+                "01 / FILE CONTENT",
+                style="filesystem",
+            ),
+            title_align="left",
+            border_style="border",
+            box=box.ROUNDED,
+            padding=(1, 1),
+        ),
+    ]
+
+    if content:
+
+        elements.extend([
+            Text(""),
+            section_title(
+                "02 / HEXADECIMAL REPRESENTATION",
+                style="filesystem",
+            ),
+        ])
+
+        per_row = 16 if width >= 72 else 8
+
+        for start in range(0, len(content), per_row):
+
+            chunk = content[start:start + per_row]
+
+            line = Text()
+
+            line.append(
+                f"{start:04X}  ",
+                style="muted",
+            )
+
+            line.append(
+                chunk.hex(" ").upper(),
+                style="filesystem",
+            )
+
+            elements.append(line)
+
+        elements.append(
+            Text(
+                "Offsets are relative to the file, not the disk image.",
+                style="muted",
+            )
+        )
+
+    elements.extend([
+        Text(""),
+        status_message(
+            "File read successfully.",
+            level="success",
+        ),
+    ])
+
+    return Constrain(
+        Group(*elements),
+        width=width,
+    )
+
+
+# ==================================================
+# 6. CONSISTENCY ISSUE INVENTORY
+# ==================================================
+
+def build_consistency_issues(diagnostic):
+
+    if not isinstance(diagnostic, ConsistencyReport):
+        raise TypeError("Invalid consistency report.")
+
+    if diagnostic.is_clean:
+
+        return Text(
+            "No inconsistencies detected.",
+            style="success",
+        )
+
+    table = _fs_table(
+        "#",
+        "Detected Issue",
+    )
+
+    for index, issue in enumerate(
+        diagnostic.issues,
+        start=1,
+    ):
+
+        detail = Text(
+            safe_fs_text(issue.code),
+            style="error",
+        )
+
+        detail.append(
+            "\n" + safe_fs_text(issue.message),
+            style="",
+        )
+
+        table.add_row(
+            Text(f"{index:02}", style="muted"),
+            detail,
+        )
+
+    return table
+
+
+# ==================================================
+# 7. ULTIMATE INTEGRITY MONITOR
+# ==================================================
+
+def build_visual_consistency_report(
+    diagnostic,
+    *,
+    width=100,
+):
+
+    if not isinstance(diagnostic, ConsistencyReport):
+        raise TypeError("Invalid consistency report.")
+
+    width = min(width, 112)
+
+    status = diagnostic.status
+
+    styles = {
+        "CLEAN": "success",
+        "CORRUPTED": "error",
+        "UNREADABLE": "warning",
+    }
+
+    descriptions = {
+        "CLEAN": "No inconsistencies detected.",
+        "CORRUPTED": "File system inconsistencies detected.",
+        "UNREADABLE": "Disk image could not be read.",
+    }
+
+    style = styles[status]
+
+    elements = [
+        _fs_header(
+            "File System Integrity Monitor",
+            "Independent disk consistency inspection",
+            "Integrity",
+        ),
+        Text(""),
+        Panel(
+            Group(
+                Text(
+                    status,
+                    style=style,
+                    justify="center",
+                ),
+                Text(
+                    descriptions[status],
+                    justify="center",
+                ),
+            ),
+            border_style=style,
+            box=box.ROUNDED,
+            padding=(1, 1),
+        ),
+        Text(""),
+        metric_strip(
+            [
+                ("Detected Errors", str(diagnostic.error_count)),
+                ("Inspection Mode", "READ ONLY"),
+            ],
+            width=width,
+            accent=style,
+        ),
+        Text(""),
+        section_title(
+            "01 / DIAGNOSTIC RESULTS",
+            style="filesystem",
+        ),
+        build_consistency_issues(diagnostic),
+        Text(""),
+    ]
+
+    if diagnostic.is_clean:
+
+        # A clean result means no issue was reported
+        # by the complete checker.
+
+        checks = _fs_table(
+            "Validation Area",
+            "Result",
+        )
+
+        areas = (
+            "Disk size and superblock",
+            "Inode records",
+            "Directory references",
+            "Block ownership",
+            "Allocation bitmap",
+            "Free block sanitization",
+            "File padding",
+        )
+
+        for area in areas:
+
+            checks.add_row(
+                Text(area),
+                Text("PASS", style="success"),
+            )
+
+        elements.extend([
+            section_title(
+                "02 / VALIDATION SUMMARY",
+                style="filesystem",
+            ),
+            checks,
+            Text(""),
+        ])
+
+    else:
+
+        # The checker may stop early or skip dependent
+        # checks when prerequisite records are invalid.
+
+        elements.extend([
+            Text(
+                "Some checks may be skipped when prerequisite "
+                "structures are invalid.",
+                style="warning",
+            ),
+            Text(""),
+        ])
+
+        counts = {}
+
+        for issue in diagnostic.issues:
+
+            counts[issue.code] = (
+                counts.get(issue.code, 0) + 1
+            )
+
+        summary = _fs_table(
+            "Issue Code",
+            "Occurrences",
+        )
+
+        for code, count in sorted(counts.items()):
+
+            summary.add_row(
+                Text(
+                    safe_fs_text(code),
+                    style="error",
+                ),
+                Text(str(count)),
+            )
+
+        elements.extend([
+            section_title(
+                "02 / ISSUE SUMMARY",
+                style="filesystem",
+            ),
+            summary,
+            Text(""),
+        ])
+
+    elements.extend([
+        section_title(
+            "03 / INSPECTION SAFETY",
+            style="filesystem",
+        ),
+        Text(
+            "Mode: READ ONLY",
+            style="muted",
+        ),
+        Text(
+            "No automatic repair performed.",
+            style="muted",
+        ),
+        Text(""),
+        status_message(
+            "Consistency inspection completed.",
+            level=style,
+        ),
+    ])
+
+    return Constrain(
+        Group(*elements),
+        width=width,
+    )

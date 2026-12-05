@@ -251,9 +251,9 @@ def test_interactive_routes(tmp_path, monkeypatch):
     assert "notes.txt" in output
     assert "Directory is empty." in output
 
-    assert "File created successfully." in legacy
-    assert "File updated successfully." in legacy
-    assert "File deleted successfully." in legacy
+    assert "File created successfully." in output
+    assert "File updated successfully." in output
+    assert "File deleted successfully." in output
 
     assert FileSystem.open(path).file_count == 0
 
