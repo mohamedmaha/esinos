@@ -67,11 +67,17 @@ def build_header(width):
 
 
 def build_section(title, style, entries, width):
-    """Build a compact navigation panel."""
+    """Build a clean and compact laboratory panel."""
+
+    from rich import box
+    from rich.panel import Panel
+    from rich.table import Table
+    from rich.text import Text
 
     table = Table.grid(
         expand=True,
         padding=(0, 1),
+        pad_edge=False,
     )
 
     table.add_column(
@@ -105,80 +111,166 @@ def build_section(title, style, entries, width):
 
 
 def build_footer():
-    """Display exit navigation without duplicate prompts."""
+    """Build the navigation control panel."""
 
-    footer = Table.grid(
-        expand=True,
+    from rich import box
+    from rich.panel import Panel
+    from rich.text import Text
+
+    content = Text()
+
+    content.append("[0]", style="brand")
+    content.append("   Exit Simulator")
+
+    return Panel(
+        content,
+        title=Text("NAVIGATION", style="muted"),
+        title_align="left",
+        border_style="border",
+        box=box.ROUNDED,
         padding=(0, 1),
     )
 
-    footer.add_column(ratio=1)
-    footer.add_column(justify="right")
-
-    footer.add_row(
-        Text("[0] Exit Simulator", style="muted"),
-        Text("13 operations", style="muted"),
-    )
-
-    return footer
-
 
 def build_main_menu(*, width=100):
-    """Build a responsive main menu."""
+    """Build the responsive ESINOS home dashboard."""
 
-    content = [
+    from rich.console import Group
+    from rich.constrain import Constrain
+    from rich.table import Table
+    from rich.text import Text
+
+    from esinos.ui.common.navigation import breadcrumb
+
+    width = min(width, 112)
+
+    # ----------------------------------------------
+    # APPLICATION STATUS
+    # ----------------------------------------------
+
+    status = Table.grid(
+        expand=True,
+        padding=0,
+    )
+
+    status.add_column(ratio=1)
+    status.add_column(justify="right")
+
+    status.add_row(
         breadcrumb("Home"),
-        build_header(width),
-    ]
+        Text("READY", style="success"),
+    )
 
-    # Wide terminal: CPU and Memory side by side.
+    # ----------------------------------------------
+    # LABORATORY OVERVIEW
+    # ----------------------------------------------
 
-    if width >= 100:
+    overview = Table.grid(
+        expand=True,
+        padding=0,
+    )
 
-        grid = Table.grid(
-            expand=True,
-            padding=(0, 1),
-        )
+    overview.add_column(ratio=1)
+    overview.add_column(justify="right")
 
-        grid.add_column(ratio=1)
-        grid.add_column(ratio=1)
+    overview.add_row(
+        Text(
+            "SIMULATION LABORATORIES",
+            style="muted",
+        ),
+        Text(
+            "13 operations",
+            style="muted",
+        ),
+    )
 
-        panel_width = (width - 4) // 2
+    # ----------------------------------------------
+    # RESPONSIVE NAVIGATION GRID
+    # ----------------------------------------------
+
+    if width >= 104:
+
+        panel_width = (width - 2) // 2
 
         cpu = build_section(
             *MENU_SECTIONS[0],
-            panel_width,
+            width=panel_width,
         )
 
         memory = build_section(
             *MENU_SECTIONS[1],
-            panel_width,
+            width=panel_width,
         )
 
-        grid.add_row(cpu, memory)
+        filesystem = build_section(
+            *MENU_SECTIONS[2],
+            width=panel_width,
+        )
 
-        content.append(grid)
+        dashboard = Table.grid(
+            expand=True,
+            padding=(0, 1),
+            pad_edge=False,
+        )
 
-    # Narrow terminal: vertically stacked sections.
+        dashboard.add_column(ratio=1)
+        dashboard.add_column(ratio=1)
+
+        dashboard.add_row(
+            cpu,
+            memory,
+        )
+
+        dashboard.add_row(
+            Text(""),
+            Text(""),
+        )
+
+        dashboard.add_row(
+            filesystem,
+            build_footer(),
+        )
 
     else:
 
-        for section in MENU_SECTIONS[:2]:
-
-            content.append(
-                build_section(*section, width)
-            )
-
-    content.append(
-        build_section(
-            *MENU_SECTIONS[2],
-            width,
+        dashboard = Group(
+            build_section(
+                *MENU_SECTIONS[0],
+                width=width,
+            ),
+            Text(""),
+            build_section(
+                *MENU_SECTIONS[1],
+                width=width,
+            ),
+            Text(""),
+            build_section(
+                *MENU_SECTIONS[2],
+                width=width,
+            ),
+            Text(""),
+            build_footer(),
         )
+
+    # ----------------------------------------------
+    # COMPLETE HOME SCREEN
+    # ----------------------------------------------
+
+    content = Group(
+        status,
+        Text(""),
+        build_header(width),
+        Text(""),
+        overview,
+        Text(""),
+        dashboard,
+        Text(""),
     )
 
-    content.append(build_footer())
-
-    return Group(*content)
+    return Constrain(
+        content,
+        width=width,
+    )
 
 
 def show_main_menu():
