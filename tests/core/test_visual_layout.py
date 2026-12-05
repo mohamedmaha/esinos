@@ -77,3 +77,52 @@ def test_process_colors():
 
     assert first == second
     assert first["P1"] != first["P2"]
+
+
+
+@pytest.mark.parametrize("width", [72, 100, 140])
+def test_rendered_logo_alignment(width):
+    """Verify that rendered logo rows never shift."""
+
+    output = render_plain(
+        screen_header(
+            "OPERATING SYSTEM SIMULATOR",
+            branded=True,
+            width=width,
+        ),
+        width=width,
+    )
+
+    actual = [
+        line for line in output.splitlines()
+        if "█" in line
+    ]
+
+    expected = wordmark(gap=2).splitlines()
+
+    assert len(actual) == 5
+
+    start = actual[0].index("█")
+
+    for actual_row, expected_row in zip(
+        actual, expected
+    ):
+        assert actual_row[
+            start:start + 40
+        ] == expected_row
+
+
+def test_subsystem_header_theme():
+    """Verify custom theme styles in subsystem headers."""
+
+    for accent in ("cpu", "memory", "filesystem"):
+
+        output = render_plain(
+            screen_header(
+                "Simulation",
+                accent=accent,
+            )
+        )
+
+        assert "Simulation" in output
+        assert "\x1b" not in output

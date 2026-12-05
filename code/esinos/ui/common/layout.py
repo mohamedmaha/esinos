@@ -63,14 +63,19 @@ PROCESS_COLORS = (
 )
 
 
-def wordmark():
-    """Generate the ESINOS logo using fixed-size glyphs."""
+def wordmark(*, gap=1):
+    """Build a fixed-grid ESINOS wordmark."""
+
+    if gap < 1:
+        raise ValueError("Gap must be positive.")
+
+    separator = " " * gap
 
     rows = []
 
     for row in range(5):
 
-        line = " ".join(
+        line = separator.join(
             GLYPHS[letter][row]
             for letter in "ESINOS"
         )
@@ -111,30 +116,67 @@ def screen_header(
     width=100,
     branded=False,
 ):
-    """Build a consistent screen heading."""
+    """Build a properly aligned screen header."""
 
-    content = Text(justify="center")
+    from rich.align import Align
+    from rich.console import Group
+
+    elements = []
 
     if branded:
 
         if width >= 72:
-            content.append(wordmark(), style=accent)
+
+            logo = Text(
+                wordmark(gap=2),
+                style=accent,
+                justify="left",
+                no_wrap=True,
+                overflow="crop",
+            )
+
+            elements.append(
+                Align.center(
+                    logo,
+                    pad=False,
+                )
+            )
+
         else:
-            content.append("E S I N O S", style=accent)
 
-        content.append("\n")
+            elements.append(
+                Text(
+                    "E S I N O S",
+                    style=accent,
+                    justify="center",
+                )
+            )
 
-    content.append(title, style=f"bold {accent}" if not branded else "bold")
+        elements.append(Text(""))
+
+    elements.append(
+        Text(
+            title,
+            style="bold" if branded else accent,
+            justify="center",
+        )
+    )
 
     if subtitle:
-        content.append("\n")
-        content.append(subtitle, style="muted")
+
+        elements.append(
+            Text(
+                subtitle,
+                style="muted",
+                justify="center",
+            )
+        )
 
     return Panel(
-        content,
+        Group(*elements),
         border_style=accent,
         box=box.ROUNDED,
-        padding=(0, 1),
+        padding=(1, 1),
     )
 
 

@@ -67,7 +67,7 @@ def build_header(width):
 
 
 def build_section(title, style, entries, width):
-    """Create a compact subsystem navigation panel."""
+    """Build a compact navigation panel."""
 
     table = Table.grid(
         expand=True,
@@ -77,32 +77,26 @@ def build_section(title, style, entries, width):
     table.add_column(
         width=4,
         no_wrap=True,
+        justify="left",
     )
 
-    table.add_column(ratio=1)
-
-    descriptions = width >= 85
-
-    if descriptions:
-        table.add_column(ratio=1)
+    table.add_column(
+        ratio=1,
+        justify="left",
+    )
 
     for number, label, description in entries:
 
-        cells = [
+        table.add_row(
             Text(f"[{number}]", style=style),
             Text(label),
-        ]
+        )
 
-        if descriptions:
-            cells.append(
-                Text(description, style="muted")
-            )
-
-        table.add_row(*cells)
+    clean_title = title.split(" / ", 1)[-1]
 
     return Panel(
         table,
-        title=Text(title, style=style),
+        title=Text(clean_title, style=style),
         title_align="left",
         border_style=style,
         box=box.ROUNDED,
@@ -111,15 +105,19 @@ def build_section(title, style, entries, width):
 
 
 def build_footer():
-    """Create the compact navigation footer."""
+    """Display exit navigation without duplicate prompts."""
 
-    footer = Text()
+    footer = Table.grid(
+        expand=True,
+        padding=(0, 1),
+    )
 
-    footer.append("[0] Exit Simulator", style="muted")
-    footer.append("  |  ")
-    footer.append(
-        "Select an operation using its number.",
-        style="muted",
+    footer.add_column(ratio=1)
+    footer.add_column(justify="right")
+
+    footer.add_row(
+        Text("[0] Exit Simulator", style="muted"),
+        Text("13 operations", style="muted"),
     )
 
     return footer
