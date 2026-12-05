@@ -37,3 +37,33 @@ def render_plain(renderable, *, width=100):
     console.print(renderable)
 
     return buffer.getvalue()
+
+
+
+def get_interactive_console(
+    input_fn,
+    output_fn,
+    *,
+    minimum_width=48,
+):
+    """Return a console for genuine interactive sessions."""
+
+    import builtins
+
+    from esinos.ui.common.layout import supports_visuals
+
+    if input_fn is not builtins.input:
+        return None
+
+    if output_fn is not builtins.print:
+        return None
+
+    if not supports_visuals():
+        return None
+
+    console = create_console()
+
+    if console.width < minimum_width:
+        return None
+
+    return console

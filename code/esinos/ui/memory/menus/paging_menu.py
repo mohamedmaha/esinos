@@ -93,17 +93,89 @@ def run_paging_menu(
 ):
     """Run the interactive paging laboratory."""
 
+    from rich.text import Text
+
+    from esinos.ui.common.console import get_interactive_console
+    from esinos.ui.common.navigation import breadcrumb
+    from esinos.ui.common.messages import status_message
+
+    from esinos.ui.memory.reports.paging_report import (
+        build_paging_dashboard,
+        build_paging_navigation,
+        build_translation_report,
+    )
+
+    console = get_interactive_console(
+        input_fn, output_fn
+    )
+
+    def width():
+        return min(console.width, 112)
+
+    def notify(message, level="info"):
+
+        if console is None:
+            output_fn(message)
+        else:
+            console.print(
+                status_message(message, level=level),
+                width=width(),
+            )
+
+    def display_state(*, details=False):
+
+        if console is not None:
+
+            console.print()
+
+            console.print(
+                build_paging_dashboard(
+                    table,
+                    page_size,
+                    width=width(),
+                    details=details,
+                )
+            )
+
+            console.print()
+
+        elif details:
+
+            _show_page_table(table, output_fn)
+
     try:
 
-        output_fn("")
-        output_fn(
-            "ESINOS | PAGING & ADDRESS TRANSLATION"
-        )
-        output_fn("=" * 50)
+        if console is None:
 
-        # ======================================
+            output_fn("")
+            output_fn(
+                "ESINOS | PAGING & ADDRESS TRANSLATION"
+            )
+            output_fn("=" * 50)
+
+        else:
+
+            console.print()
+            console.print(
+                breadcrumb("Memory Management", "Paging Setup")
+            )
+            console.print(
+                Text(
+                    "Paging Configuration",
+                    style="memory",
+                )
+            )
+            console.print(
+                Text(
+                    "Define the logical and physical address spaces.",
+                    style="muted",
+                )
+            )
+            console.print()
+
+        # ------------------------------------------
         # MEMORY CONFIGURATION
-        # ======================================
+        # ------------------------------------------
 
         page_count = _read_integer(
             "Number of logical pages: ",
@@ -129,46 +201,58 @@ def run_paging_menu(
             output_fn=output_fn,
         )
 
-        table = PageTable(
-            page_count,
-            frame_count,
-        )
+        table = PageTable(page_count, frame_count)
 
         translator = AddressTranslator(
             table,
             page_size,
         )
 
-        output_fn(
-            f"Configuration: "
-            f"{page_count} pages | "
-            f"{frame_count} frames | "
-            f"Page size: {page_size} B"
-        )
+        if console is None:
 
-        # ======================================
-        # INTERACTIVE MENU
-        # ======================================
+            output_fn(
+                f"Configuration: "
+                f"{page_count} pages | "
+                f"{frame_count} frames | "
+                f"Page size: {page_size} B"
+            )
+
+        else:
+
+            display_state()
+
+        # ------------------------------------------
+        # INTERACTIVE SESSION
+        # ------------------------------------------
 
         while True:
 
-            output_fn("")
-            output_fn("PAGING MENU")
-            output_fn("-" * 50)
+            if console is None:
 
-            output_fn("[1] Map a Page")
-            output_fn("[2] Unmap a Page")
-            output_fn("[3] Show Page Table")
-            output_fn("[4] Translate Logical Address")
-            output_fn("[0] Back to Main Menu")
+                output_fn("")
+                output_fn("PAGING MENU")
+                output_fn("-" * 50)
+
+                output_fn("[1] Map a Page")
+                output_fn("[2] Unmap a Page")
+                output_fn("[3] Show Page Table")
+                output_fn("[4] Translate Logical Address")
+                output_fn("[0] Back to Main Menu")
+
+            else:
+
+                console.print(
+                    build_paging_navigation(),
+                    width=width(),
+                )
 
             choice = input_fn(
                 "Select an option: "
             ).strip()
 
-            # ==================================
-            # MAP A PAGE
-            # ==================================
+            # --------------------------------------
+            # MAP PAGE
+            # --------------------------------------
 
             if choice == "1":
 
@@ -190,27 +274,28 @@ def run_paging_menu(
 
                 try:
 
-                    table.map_page(
-                        page,
-                        frame,
-                    )
+                    table.map_page(page, frame)
 
                 except ValueError as error:
 
-                    output_fn(
-                        f"Mapping failed: {error}"
+                    notify(
+                        f"Mapping failed: {error}",
+                        "error",
                     )
 
                 else:
 
-                    output_fn(
+                    notify(
                         f"Mapped Page {page} "
-                        f"to Frame {frame}."
+                        f"to Frame {frame}.",
+                        "success",
                     )
 
-            # ==================================
-            # UNMAP A PAGE
-            # ==================================
+                    display_state()
+
+            # --------------------------------------
+            # UNMAP PAGE
+            # --------------------------------------
 
             elif choice == "2":
 
@@ -224,33 +309,33 @@ def run_paging_menu(
 
                 if not table.is_present(page):
 
-                    output_fn(
-                        f"Page {page} "
-                        f"is already unmapped."
+                    notify(
+                        f"Page {page} is already unmapped.",
+                        "warning",
                     )
 
                 else:
 
                     table.unmap_page(page)
 
-                    output_fn(
-                        f"Unmapped Page {page}."
+                    notify(
+                        f"Unmapped Page {page}.",
+                        "success",
                     )
 
-            # ==================================
-            # DISPLAY PAGE TABLE
-            # ==================================
+                    display_state()
+
+            # --------------------------------------
+            # SHOW PAGE TABLE
+            # --------------------------------------
 
             elif choice == "3":
 
-                _show_page_table(
-                    table,
-                    output_fn,
-                )
+                display_state(details=True)
 
-            # ==================================
-            # ADDRESS TRANSLATION
-            # ==================================
+            # --------------------------------------
+            # TRANSLATE ADDRESS
+            # --------------------------------------
 
             elif choice == "4":
 
@@ -258,8 +343,7 @@ def run_paging_menu(
                     "Logical address: ",
                     minimum=0,
                     maximum=(
-                        translator.logical_memory_size
-                        - 1
+                        translator.logical_memory_size - 1
                     ),
                     input_fn=input_fn,
                     output_fn=output_fn,
@@ -267,79 +351,104 @@ def run_paging_menu(
 
                 try:
 
-                    result = translator.translate(
-                        address
-                    )
+                    result = translator.translate(address)
 
                 except PageFaultError as error:
 
-                    output_fn(
-                        f"Page fault: page "
-                        f"{error.page_number} "
-                        f"is not present."
-                    )
+                    if console is None:
+
+                        output_fn(
+                            f"Page fault: page "
+                            f"{error.page_number} "
+                            f"is not present."
+                        )
+
+                    else:
+
+                        console.print()
+
+                        console.print(
+                            build_translation_report(
+                                error,
+                                page_size,
+                                width=width(),
+                            )
+                        )
+
+                        console.print()
 
                 else:
 
-                    output_fn("")
-                    output_fn(
-                        "ADDRESS TRANSLATION"
-                    )
+                    if console is None:
 
-                    output_fn(
-                        f"Logical Address: "
-                        f"{result.logical_address}"
-                    )
+                        output_fn("")
+                        output_fn("ADDRESS TRANSLATION")
 
-                    output_fn(
-                        f"Page Number: "
-                        f"{result.page_number}"
-                    )
+                        output_fn(
+                            f"Logical Address: "
+                            f"{result.logical_address}"
+                        )
 
-                    output_fn(
-                        f"Offset: "
-                        f"{result.offset}"
-                    )
+                        output_fn(
+                            f"Page Number: {result.page_number}"
+                        )
 
-                    output_fn(
-                        f"Frame Number: "
-                        f"{result.frame_number}"
-                    )
+                        output_fn(f"Offset: {result.offset}")
 
-                    output_fn(
-                        f"Physical Address: "
-                        f"{result.physical_address}"
-                    )
+                        output_fn(
+                            f"Frame Number: {result.frame_number}"
+                        )
 
-                    output_fn(
-                        f"Calculation: "
-                        f"{result.frame_number} "
-                        f"* {page_size} "
-                        f"+ {result.offset} "
-                        f"= {result.physical_address}"
-                    )
+                        output_fn(
+                            f"Physical Address: "
+                            f"{result.physical_address}"
+                        )
 
-            # ==================================
-            # EXIT AND INVALID OPTIONS
-            # ==================================
+                        output_fn(
+                            f"Calculation: "
+                            f"{result.frame_number} "
+                            f"* {page_size} "
+                            f"+ {result.offset} "
+                            f"= {result.physical_address}"
+                        )
+
+                    else:
+
+                        console.print()
+
+                        console.print(
+                            build_translation_report(
+                                result,
+                                page_size,
+                                width=width(),
+                            )
+                        )
+
+                        console.print()
+
+            # --------------------------------------
+            # NAVIGATION
+            # --------------------------------------
 
             elif choice == "0":
 
-                output_fn(
-                    "Returning to main menu."
-                )
+                notify("Returning to main menu.")
 
                 return
 
             else:
 
-                output_fn(
-                    "Invalid option. "
-                    "Please try again."
+                notify(
+                    "Invalid option. Please try again.",
+                    "warning",
                 )
 
     except (EOFError, KeyboardInterrupt):
 
-        output_fn(
-            "\nReturning to main menu."
-        )
+        if console is None:
+
+            output_fn("\nReturning to main menu.")
+
+        else:
+
+            notify("Returning to main menu.")
