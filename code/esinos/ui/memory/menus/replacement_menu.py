@@ -244,12 +244,64 @@ def run_replacement_menu(
 ):
     """Run the page replacement laboratory."""
 
+    from rich.text import Text
+
+    from esinos.ui.common.console import (
+        get_interactive_console,
+    )
+
+    from esinos.ui.common.messages import status_message
+
+    from esinos.ui.memory.reports.replacement_report import (
+        build_visual_replacement,
+        build_visual_comparison,
+        build_visual_capacity,
+        build_replacement_navigation,
+    )
+
+    console = get_interactive_console(input_fn, output_fn)
+
+    def width():
+        return min(console.width, 112)
+
+    def display(renderable):
+        console.print()
+        console.print(renderable, width=width())
+        console.print()
+
+    def notify(message, level="info"):
+        if console is None:
+            output_fn(message)
+        else:
+            console.print(
+                status_message(message, level=level),
+                width=width(),
+            )
+
     try:
 
-        output_fn("")
-        output_fn(
-            "ESINOS | PAGE REPLACEMENT LABORATORY"
-        )
+        if console is None:
+
+            output_fn("")
+            output_fn(
+                "ESINOS | PAGE REPLACEMENT LABORATORY"
+            )
+
+        else:
+
+            console.print()
+            console.print(
+                Text(
+                    "Page Replacement Configuration",
+                    style="memory",
+                )
+            )
+            console.print(
+                Text(
+                    "Define the reference string and frame capacity.",
+                    style="muted",
+                )
+            )
 
         references, frame_count = (
             _read_configuration(
@@ -260,29 +312,41 @@ def run_replacement_menu(
 
         while True:
 
-            output_fn("")
-            output_fn("PAGE REPLACEMENT MENU")
-            output_fn("=" * 50)
+            if console is not None:
 
-            output_fn(
-                "References: "
-                + ", ".join(
-                    map(str, references)
+                display(
+                    build_replacement_navigation(
+                        references,
+                        frame_count,
+                        width=width(),
+                    )
                 )
-            )
 
-            output_fn(
-                f"Physical Frames: {frame_count}"
-            )
+            else:
+                output_fn("")
+                output_fn("PAGE REPLACEMENT MENU")
+                output_fn("=" * 50)
 
-            output_fn("")
-            output_fn("[1] FIFO Simulation")
-            output_fn("[2] LRU Simulation")
-            output_fn("[3] Optimal Simulation")
-            output_fn("[4] Compare All Algorithms")
-            output_fn("[5] Frame Capacity Analysis")
-            output_fn("[6] Change Configuration")
-            output_fn("[0] Back to Main Menu")
+                output_fn(
+                    "References: "
+                    + ", ".join(
+                        map(str, references)
+                    )
+                )
+
+                output_fn(
+                    f"Physical Frames: {frame_count}"
+                )
+
+                output_fn("")
+                output_fn("[1] FIFO Simulation")
+                output_fn("[2] LRU Simulation")
+                output_fn("[3] Optimal Simulation")
+                output_fn("[4] Compare All Algorithms")
+                output_fn("[5] Frame Capacity Analysis")
+                output_fn("[6] Change Configuration")
+                output_fn("[0] Back to Main Menu")
+
 
             choice = input_fn(
                 "Select an option: "
@@ -301,11 +365,20 @@ def run_replacement_menu(
                     frame_count,
                 )
 
-                output_fn(
-                    render_individual_replacement(
-                        result
+                if console is not None:
+
+                    display(
+                        build_visual_replacement(
+                            result,
+                            width=width(),
+                        )
                     )
-                )
+
+                else:
+
+                    output_fn(
+                        render_individual_replacement(result)
+                    )
 
             # ==================================
             # ALGORITHM COMPARISON
@@ -318,11 +391,20 @@ def run_replacement_menu(
                     frame_count,
                 )
 
-                output_fn(
-                    render_replacement_comparison(
-                        comparison
+                if console is not None:
+
+                    display(
+                        build_visual_comparison(
+                            comparison,
+                            width=width(),
+                        )
                     )
-                )
+
+                else:
+
+                    output_fn(
+                        render_replacement_comparison(comparison)
+                    )
 
             # ==================================
             # FRAME CAPACITY ANALYSIS
@@ -352,11 +434,20 @@ def run_replacement_menu(
                     maximum,
                 )
 
-                output_fn(
-                    render_capacity_comparison(
-                        comparisons
+                if console is not None:
+
+                    display(
+                        build_visual_capacity(
+                            comparisons,
+                            width=width(),
+                        )
                     )
-                )
+
+                else:
+
+                    output_fn(
+                        render_capacity_comparison(comparisons)
+                    )
 
             # ==================================
             # CHANGE CONFIGURATION
@@ -371,8 +462,9 @@ def run_replacement_menu(
                     )
                 )
 
-                output_fn(
-                    "Configuration updated."
+                notify(
+                    "Configuration updated.",
+                    "success",
                 )
 
             # ==================================
@@ -381,16 +473,15 @@ def run_replacement_menu(
 
             elif choice == "0":
 
-                output_fn(
-                    "Returning to main menu."
-                )
+                notify("Returning to main menu.")
 
                 return
 
             else:
 
-                output_fn(
-                    "Invalid option. Please try again."
+                notify(
+                    "Invalid option. Please try again.",
+                    "warning",
                 )
 
     except (EOFError, KeyboardInterrupt):
