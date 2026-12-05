@@ -3,6 +3,8 @@ from esinos.scheduling.models.summary import SchedulingSummary
 from esinos.ui.scheduling.reports.table import render_process_table
 from esinos.ui.scheduling.reports.gantt import render_gantt
 
+from rich.constrain import Constrain as _ESINOSWidthConstraint
+
 
 def render_scheduling_report(
     summary: SchedulingSummary,
@@ -246,7 +248,7 @@ def build_visual_report(summary, algorithm, *,
         style="muted",
     )
 
-    return Group(
+    return _ESINOSWidthConstraint((Group(
         breadcrumb("CPU Scheduling", algorithm),
         Text(""),
         Text(title, style="cpu"),
@@ -273,7 +275,7 @@ def build_visual_report(summary, algorithm, *,
             "Simulation completed successfully.",
             level="success",
         ),
-    )
+    )), width=min(width, 112))
 
 
 def show_visual_report(summary, algorithm, *, quantum=None):

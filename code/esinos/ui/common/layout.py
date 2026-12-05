@@ -8,6 +8,8 @@ from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 
+from rich.constrain import Constrain as _ESINOSWidthConstraint
+
 
 # Fixed 5 x 5 glyphs.
 # Every letter has exactly the same dimensions.
@@ -188,7 +190,7 @@ def metric_strip(metrics, *, width=100, accent="brand"):
     metrics = list(metrics)
 
     if not metrics:
-        return Text("No metrics available.", style="muted")
+        return _ESINOSWidthConstraint((Text("No metrics available.", style="muted")), width=min(width, 112))
 
     columns = (
         4 if width >= 104
@@ -231,7 +233,7 @@ def metric_strip(metrics, *, width=100, accent="brand"):
 
         grid.add_row(*row)
 
-    return grid
+    return _ESINOSWidthConstraint((grid), width=min(width, 112))
 
 
 def ratio_bar(
