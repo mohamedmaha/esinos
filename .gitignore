@@ -7,3 +7,9 @@ __pycache__/
 # ESINOS virtual disk
 esinos.disk
 .esinos.disk.*.tmp
+# Code coverage and static analysis
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+.ruff_cache/
