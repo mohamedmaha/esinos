@@ -386,3 +386,642 @@ def render_consistency_report(
     ])
 
     return "\n".join(lines)
+
+
+
+from rich import box
+from rich.console import Group
+from rich.constrain import Constrain
+from rich.panel import Panel
+from rich.table import Table
+from rich.text import Text
+
+from esinos.ui.common.layout import (
+    metric_strip,
+    ratio_bar,
+)
+
+from esinos.ui.common.navigation import (
+    breadcrumb,
+    section_title,
+)
+
+from esinos.ui.common.messages import status_message
+
+
+FS_DATA_COLOR = "#2DD4BF"
+FS_METADATA_COLOR = "#60A5FA"
+FS_FRAGMENTATION_COLOR = "#FBBF24"
+FS_FREE_COLOR = "#475569"
+
+
+def _fs_header(title, subtitle, context):
+
+    return Group(
+        breadcrumb("File System", context),
+        Text(""),
+        Text(title, style="filesystem"),
+        Text(subtitle, style="muted"),
+    )
+
+
+def _fs_table(*headers):
+
+    table = Table(
+        box=box.MINIMAL,
+        expand=True,
+        header_style="filesystem",
+        border_style="border",
+        padding=(0, 1),
+    )
+
+    for header in headers:
+
+        table.add_column(
+            header,
+            justify="center",
+            overflow="fold",
+        )
+
+    return table
+
+
+def _fs_bytes(value):
+
+    return f"{value:,} B"
+
+
+def _fs_filename(name):
+
+    # repr protects control characters while Text
+    # prevents Rich markup interpretation.
+
+    return Text(
+        repr(name),
+        style="filesystem",
+        overflow="fold",
+    )
+
+
+# ==================================================
+# 3. STORAGE CAPACITY OVERVIEW
+# ==================================================
+
+def build_storage_overview(stats, *, width=100):
+
+    bar_width = min(64, width - 14)
+
+    data_details = Text()
+
+    data_details.append(
+        f"Allocated: {_fs_bytes(stats.allocated_space)}",
+        style="filesystem",
+    )
+
+    data_details.append("  |  ", style="muted")
+
+    data_details.append(
+        f"Available: {_fs_bytes(stats.free_space)}",
+        style="success",
+    )
+
+    return Group(
+        Text(
+            f"Data blocks: {stats.used_blocks}"
+            f" / {stats.total_blocks}",
+            style="filesystem",
+        ),
+        ratio_bar(
+            stats.used_blocks,
+            stats.total_blocks,
+            width=bar_width,
+            style="filesystem",
+        ),
+        data_details,
+        Text(""),
+        Text(
+            f"Inodes: {stats.used_inodes}"
+            f" / {stats.total_inodes}",
+            style="filesystem",
+        ),
+        ratio_bar(
+            stats.used_inodes,
+            stats.total_inodes,
+            width=bar_width,
+            style="filesystem",
+        ),
+        Text(
+            f"Available inodes: {stats.free_inodes}",
+            style="muted",
+        ),
+    )
+
+
+# ==================================================
+# 4. STORAGE EFFICIENCY VISUALIZATION
+# ==================================================
+
+def build_storage_efficiency(stats, *, width=100):
+
+    metrics = metric_strip(
+        [
+            ("Useful Data", _fs_bytes(stats.useful_data)),
+            ("Allocated Space", _fs_bytes(stats.allocated_space)),
+            (
+                "Internal Fragmentation",
+                _fs_bytes(stats.internal_fragmentation),
+            ),
+            (
+                "Storage Efficiency",
+                f"{stats.storage_efficiency:.2f}%",
+            ),
+        ],
+        width=width,
+        accent="filesystem",
+    )
+
+    if stats.allocated_space == 0:
+
+        return Group(
+            metrics,
+            Text(""),
+            Text(
+                "No data blocks are allocated.",
+                style="muted",
+            ),
+        )
+
+    bar_width = min(72, width - 4)
+
+    useful = (
+        2 * stats.useful_data * bar_width
+        + stats.allocated_space
+    ) // (2 * stats.allocated_space)
+
+    fragmented = bar_width - useful
+
+    bar = Text(no_wrap=True)
+
+    bar.append(
+        "█" * useful,
+        style=FS_DATA_COLOR,
+    )
+
+    bar.append(
+        "█" * fragmented,
+        style=FS_FRAGMENTATION_COLOR,
+    )
+
+    legend = Text()
+
+    legend.append(
+        f"Useful data: {stats.storage_efficiency:.2f}%",
+        style=FS_DATA_COLOR,
+    )
+
+    legend.append("  |  ", style="muted")
+
+    legend.append(
+        f"Fragmentation: {stats.fragmentation_rate:.2f}%",
+        style=FS_FRAGMENTATION_COLOR,
+    )
+
+    return Group(
+        metrics,
+        Text(""),
+        bar,
+        legend,
+        Text(
+            "Scale: allocated data space.",
+            style="muted",
+        ),
+    )
+
+
+# ==================================================
+# 5. CENTERED FILE INVENTORY
+# ==================================================
+
+def build_file_inventory(fs, *, width=100):
+
+    _validate_filesystem(fs)
+
+    entries = fs.list_files()
+    inodes = fs.get_inode_table()
+
+    if not entries:
+
+        return Panel(
+            Group(
+                Text(
+                    "Directory is empty.",
+                    style="muted",
+                    justify="center",
+                ),
+                Text(
+                    "Use [1] Create File to add a file.",
+                    justify="center",
+                ),
+            ),
+            border_style="border",
+            box=box.ROUNDED,
+            padding=(1, 1),
+        )
+
+    if width >= 72:
+
+        table = _fs_table(
+            "Filename",
+            "Inode",
+            "Size",
+            "Blocks",
+            "Allocated",
+            "Unused",
+        )
+
+        for entry in entries:
+
+            inode = inodes[entry.inode_number]
+
+            table.add_row(
+                _fs_filename(entry.name),
+                Text(f"I{inode.inode_number:02d}"),
+                Text(_fs_bytes(inode.size)),
+                Text(str(inode.block_count)),
+                Text(_fs_bytes(inode.allocated_space)),
+                Text(
+                    _fs_bytes(
+                        inode.allocated_space - inode.size
+                    ),
+                    style=(
+                        "warning"
+                        if inode.allocated_space > inode.size
+                        else "muted"
+                    ),
+                ),
+            )
+
+    else:
+
+        # Preserve every value at compact widths.
+
+        table = _fs_table(
+            "Filename",
+            "File details",
+        )
+
+        for entry in entries:
+
+            inode = inodes[entry.inode_number]
+
+            details = Text(
+                f"Inode: I{inode.inode_number:02d}\n"
+                f"Size: {_fs_bytes(inode.size)}\n"
+                f"Blocks: {inode.block_count}\n"
+                f"Allocated: "
+                f"{_fs_bytes(inode.allocated_space)}\n"
+                f"Unused: "
+                f"{_fs_bytes(inode.allocated_space - inode.size)}"
+            )
+
+            table.add_row(
+                _fs_filename(entry.name),
+                details,
+            )
+
+    return table
+
+
+# ==================================================
+# 6. COMPLETE ROOT DIRECTORY DASHBOARD
+# ==================================================
+
+def build_visual_file_listing(fs, *, width=100):
+
+    _validate_filesystem(fs)
+
+    width = min(width, 112)
+
+    stats = fs.get_statistics()
+
+    return Constrain(
+        Group(
+            _fs_header(
+                "File Explorer",
+                "Root directory / Inode-based storage",
+                "Root Directory",
+            ),
+            Text(""),
+            Text(
+                f"Disk: {str(fs.path)!r}",
+                style="muted",
+                overflow="fold",
+            ),
+            Text(""),
+            metric_strip(
+                [
+                    (
+                        "Files",
+                        f"{stats.file_count} / {stats.total_inodes}",
+                    ),
+                    (
+                        "Useful Data",
+                        _fs_bytes(stats.useful_data),
+                    ),
+                    (
+                        "Data Blocks",
+                        f"{stats.used_blocks} / {stats.total_blocks}",
+                    ),
+                ],
+                width=width,
+                accent="filesystem",
+            ),
+            Text(""),
+            section_title(
+                "01 / ROOT DIRECTORY",
+                style="filesystem",
+            ),
+            Text(
+                "/",
+                style="filesystem",
+            ),
+            build_file_inventory(
+                fs,
+                width=width,
+            ),
+            Text(""),
+            Text(
+                f"Total Files: {stats.file_count}",
+                style="muted",
+            ),
+            Text(""),
+            section_title(
+                "02 / STORAGE EFFICIENCY",
+                style="filesystem",
+            ),
+            build_storage_efficiency(
+                stats,
+                width=width,
+            ),
+            Text(""),
+            section_title(
+                "03 / AVAILABLE CAPACITY",
+                style="filesystem",
+            ),
+            build_storage_overview(
+                stats,
+                width=width,
+            ),
+            Text(""),
+            status_message(
+                "Directory inspection completed.",
+                level="success",
+            ),
+        ),
+        width=width,
+    )
+
+
+# ==================================================
+# 7. RESPONSIVE NAVIGATION PANELS
+# ==================================================
+
+def _fs_navigation_panel(title, operations, *, accent="filesystem"):
+
+    table = Table.grid(
+        expand=True,
+        padding=(0, 1),
+        pad_edge=False,
+    )
+
+    table.add_column(
+        width=4,
+        no_wrap=True,
+    )
+
+    table.add_column(ratio=1)
+
+    for number, label in operations:
+
+        style = (
+            "error" if number == 11
+            else "muted" if number == 0
+            else accent
+        )
+
+        table.add_row(
+            Text(f"[{number}]", style=style),
+            Text(label),
+        )
+
+    return Panel(
+        table,
+        title=Text(title, style=accent),
+        title_align="left",
+        border_style="border",
+        box=box.ROUNDED,
+        padding=(0, 1),
+    )
+
+
+def build_filesystem_navigation(*, width=100):
+
+    operations = _fs_navigation_panel(
+        "FILE OPERATIONS",
+        (
+            (1, "Create File"),
+            (2, "Read File"),
+            (3, "Write File"),
+            (4, "Delete File"),
+            (5, "List Files"),
+        ),
+    )
+
+    inspection = _fs_navigation_panel(
+        "DISK INSPECTION",
+        (
+            (6, "Show Inode Table"),
+            (7, "Show Block Bitmap"),
+            (8, "Show Disk Map"),
+            (9, "Disk Statistics"),
+            (10, "Check File System Consistency"),
+        ),
+    )
+
+    administration = _fs_navigation_panel(
+        "ADMINISTRATION & NAVIGATION",
+        (
+            (11, "Format Virtual Disk"),
+            (0, "Back to Main Menu"),
+        ),
+        accent="muted",
+    )
+
+    if width >= 104:
+
+        grid = Table.grid(
+            expand=True,
+            padding=(0, 1),
+            pad_edge=False,
+        )
+
+        grid.add_column(ratio=1)
+        grid.add_column(ratio=1)
+
+        grid.add_row(
+            operations,
+            inspection,
+        )
+
+        return Group(
+            grid,
+            Text(""),
+            administration,
+        )
+
+    return Group(
+        operations,
+        Text(""),
+        inspection,
+        Text(""),
+        administration,
+    )
+
+
+# ==================================================
+# 8. ULTIMATE FILE SYSTEM HOME
+# ==================================================
+
+def build_filesystem_home(
+    path,
+    *,
+    fs=None,
+    error=None,
+    width=100,
+):
+
+    width = min(width, 112)
+
+    elements = [
+        _fs_header(
+            "File System Explorer",
+            "Inode-based virtual storage",
+            "Home",
+        ),
+        Text(""),
+        Text(
+            f"Disk: {str(path)!r}",
+            style="muted",
+            overflow="fold",
+        ),
+        Text(""),
+    ]
+
+    if fs is None:
+
+        # Never hide the diagnostic menu when
+        # the disk cannot be opened.
+
+        elements.extend([
+            Panel(
+                Group(
+                    Text(
+                        "DISK UNAVAILABLE",
+                        style="error",
+                    ),
+                    Text(
+                        repr(str(error))
+                        if error is not None
+                        else "Unable to open virtual disk.",
+                        overflow="fold",
+                    ),
+                    Text(""),
+                    Text(
+                        "Use [10] to diagnose the disk.",
+                        style="warning",
+                    ),
+                ),
+                border_style="error",
+                box=box.ROUNDED,
+                padding=(1, 1),
+            ),
+            Text(""),
+        ])
+
+    else:
+
+        _validate_filesystem(fs)
+
+        stats = fs.get_statistics()
+
+        elements.extend([
+            Text(
+                "ACCESSIBLE",
+                style="success",
+            ),
+            Text(
+                "Full consistency check: option [10].",
+                style="muted",
+            ),
+            Text(""),
+            metric_strip(
+                [
+                    ("Disk Image", _fs_bytes(stats.disk_size)),
+                    ("Data Capacity", _fs_bytes(stats.data_capacity)),
+                    (
+                        "Files",
+                        f"{stats.file_count} / {stats.total_inodes}",
+                    ),
+                    (
+                        "Data Blocks",
+                        f"{stats.used_blocks} / {stats.total_blocks}",
+                    ),
+                ],
+                width=width,
+                accent="filesystem",
+            ),
+            Text(""),
+            section_title(
+                "01 / STORAGE OVERVIEW",
+                style="filesystem",
+            ),
+            build_storage_overview(
+                stats,
+                width=width,
+            ),
+            Text(""),
+        ])
+
+        if stats.inode_table_full:
+
+            elements.append(
+                status_message(
+                    "Inode table is full.",
+                    level="warning",
+                )
+            )
+
+        if stats.data_area_full:
+
+            elements.append(
+                status_message(
+                    "Data area is full.",
+                    level="warning",
+                )
+            )
+
+    elements.extend([
+        Text(""),
+        section_title(
+            "02 / FILE SYSTEM OPERATIONS",
+            style="filesystem",
+        ),
+        build_filesystem_navigation(
+            width=width,
+        ),
+    ])
+
+    return Constrain(
+        Group(*elements),
+        width=width,
+    )

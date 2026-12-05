@@ -183,6 +183,50 @@ def run_filesystem_menu(
 ) -> None:
     """Run the interactive ESINOS file system laboratory."""
 
+    from esinos.ui.common.console import (
+        get_interactive_console,
+    )
+
+    from esinos.ui.filesystem.filesystem_report import (
+        build_filesystem_home,
+        build_visual_file_listing,
+    )
+
+    console = get_interactive_console(input_fn, output_fn)
+
+    def width():
+        return min(console.width, 112)
+
+    def display(renderable):
+        console.print()
+        console.print(renderable, width=width())
+        console.print()
+
+    def show_home(path):
+
+        # Read-only inspection of the current disk.
+        # A failed inspection must not block diagnostics.
+
+        try:
+
+            fs = FileSystem.open(path)
+
+            dashboard = build_filesystem_home(
+                path,
+                fs=fs,
+                width=width(),
+            )
+
+        except (OSError, ValueError, TypeError) as error:
+
+            dashboard = build_filesystem_home(
+                path,
+                error=error,
+                width=width(),
+            )
+
+        display(dashboard)
+
     path = Path(disk_path).absolute()
 
     operations = {
@@ -205,7 +249,10 @@ def run_filesystem_menu(
         _initialize_disk(path, output_fn)
 
         while True:
-            _show_menu(path, output_fn)
+            if console is None:
+                _show_menu(path, output_fn)
+            else:
+                show_home(path)
 
             choice = input_fn(
                 "Select an option: "
@@ -233,7 +280,18 @@ def run_filesystem_menu(
 
                 elif choice in reports:
                     fs = FileSystem.open(path)
-                    output_fn(reports[choice](fs))
+                    if choice == "5" and console is not None:
+
+                        display(
+                            build_visual_file_listing(
+                                fs,
+                                width=width(),
+                            )
+                        )
+
+                    else:
+
+                        output_fn(reports[choice](fs))
 
                 else:
                     output_fn(
