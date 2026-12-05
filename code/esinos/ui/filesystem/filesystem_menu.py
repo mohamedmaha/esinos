@@ -19,6 +19,8 @@ from esinos.ui.filesystem.filesystem_report import (
 
 from esinos.ui.common.prompts import read_prompt as _esinos_prompt
 
+from esinos.ui.common.feedback import emit_feedback as _esinos_feedback
+
 
 DEFAULT_DISK_PATH = Path("esinos.disk")
 MENU_WIDTH = 64
@@ -101,7 +103,7 @@ def _create_file(fs, input_fn, output_fn, *, visual=None) -> None:
 
         return
 
-    output_fn("File created successfully.")
+    _esinos_feedback(input_fn, output_fn, 'success', "File created successfully.")
     _show_inode(inode, output_fn)
 
 
@@ -127,7 +129,7 @@ def _read_file(fs, input_fn, output_fn, *, visual=None) -> None:
     output_fn(f"File Size: {len(content)} B")
 
     if not content:
-        output_fn("File is empty.")
+        _esinos_feedback(input_fn, output_fn, 'info', "File is empty.")
         return
 
     try:
@@ -164,7 +166,7 @@ def _write_file(fs, input_fn, output_fn, *, visual=None) -> None:
 
         return
 
-    output_fn("File updated successfully.")
+    _esinos_feedback(input_fn, output_fn, 'success', "File updated successfully.")
     _show_inode(inode, output_fn)
 
 
@@ -194,7 +196,7 @@ def _delete_file(fs, input_fn, output_fn, *, visual=None) -> None:
     if confirmation != "y":
         if visual is None:
 
-            output_fn("Deletion cancelled.")
+            _esinos_feedback(input_fn, output_fn, 'warning', "Deletion cancelled.")
 
         else:
 
@@ -224,7 +226,7 @@ def _delete_file(fs, input_fn, output_fn, *, visual=None) -> None:
 
         return
 
-    output_fn("File deleted successfully.")
+    _esinos_feedback(input_fn, output_fn, 'success', "File deleted successfully.")
     output_fn(f"Released Inode: {inode.inode_number}")
     output_fn(f"Released Blocks: {inode.blocks}")
     output_fn(f"Recovered Space: {inode.allocated_space} B")
@@ -260,7 +262,7 @@ def _format_disk(fs, input_fn, output_fn, *, visual=None) -> None:
     if confirmation != "FORMAT":
         if visual is None:
 
-            output_fn("Formatting cancelled.")
+            _esinos_feedback(input_fn, output_fn, 'warning', "Formatting cancelled.")
 
         else:
 
@@ -287,7 +289,7 @@ def _format_disk(fs, input_fn, output_fn, *, visual=None) -> None:
 
     if visual is None:
 
-        output_fn("Virtual disk formatted successfully.")
+        _esinos_feedback(input_fn, output_fn, 'success', "Virtual disk formatted successfully.")
 
     else:
 
@@ -395,7 +397,7 @@ def run_filesystem_menu(
             ).strip()
 
             if choice == "0":
-                output_fn("Returning to main menu.")
+                _esinos_feedback(input_fn, output_fn, 'info', "Returning to main menu.")
                 return
 
             try:
@@ -456,14 +458,14 @@ def run_filesystem_menu(
                         output_fn(reports[choice](fs))
 
                 else:
-                    output_fn(
+                    _esinos_feedback(input_fn, output_fn, 'warning',
                         "Invalid option. Please try again."
                     )
 
             except (OSError, ValueError, TypeError) as error:
                 if console is None:
 
-                    output_fn(f"Error: {error}")
+                    _esinos_feedback(input_fn, output_fn, 'error', f"Error: {error}")
 
                 else:
 
@@ -475,4 +477,4 @@ def run_filesystem_menu(
                     )
 
     except (EOFError, KeyboardInterrupt):
-        output_fn("\nReturning to main menu.")
+        _esinos_feedback(input_fn, output_fn, 'info', "\nReturning to main menu.")

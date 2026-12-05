@@ -6,6 +6,8 @@ from esinos.ui.memory.reports.memory_map import render_memory_map
 
 from esinos.ui.common.prompts import read_prompt as _esinos_prompt
 
+from esinos.ui.common.feedback import emit_feedback as _esinos_feedback
+
 
 def _read_positive_integer(
     prompt: str,
@@ -20,11 +22,11 @@ def _read_positive_integer(
         try:
             value = int(raw)
         except ValueError:
-            output_fn("Invalid integer. Please try again.")
+            _esinos_feedback(input_fn, output_fn, 'warning', "Invalid integer. Please try again.")
             continue
 
         if value < 1:
-            output_fn("Value must be >= 1.")
+            _esinos_feedback(input_fn, output_fn, 'warning', "Value must be >= 1.")
             continue
 
         return value
@@ -42,7 +44,7 @@ def _read_pid(
         if pid:
             return pid
 
-        output_fn("PID cannot be empty.")
+        _esinos_feedback(input_fn, output_fn, 'warning', "PID cannot be empty.")
 
 
 def _read_strategy(
@@ -69,7 +71,7 @@ def _read_strategy(
         if choice in strategies:
             return strategies[choice]
 
-        output_fn(
+        _esinos_feedback(input_fn, output_fn, 'warning',
             "Invalid strategy. Choose 1, 2 or 3."
         )
 
@@ -292,7 +294,7 @@ def run_memory_menu(
     except (EOFError, KeyboardInterrupt):
 
         if console is None:
-            output_fn("\nReturning to main menu.")
+            _esinos_feedback(input_fn, output_fn, 'info', "\nReturning to main menu.")
         else:
             notify("Returning to main menu.")
 

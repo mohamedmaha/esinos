@@ -15,6 +15,8 @@ from esinos.ui.memory.reports.replacement_report import (
 
 from esinos.ui.common.prompts import read_prompt as _esinos_prompt
 
+from esinos.ui.common.feedback import emit_feedback as _esinos_feedback
+
 
 MAX_REFERENCES = 128
 MAX_FRAMES = 64
@@ -49,13 +51,13 @@ def _read_integer(
 
         except ValueError:
 
-            output_fn("Enter a valid integer.")
+            _esinos_feedback(input_fn, output_fn, 'warning', "Enter a valid integer.")
 
             continue
 
         if not minimum <= value <= maximum:
 
-            output_fn(
+            _esinos_feedback(input_fn, output_fn, 'warning',
                 f"Enter a value between "
                 f"{minimum} and {maximum}."
             )
@@ -82,7 +84,7 @@ def _read_references(
 
         if not tokens:
 
-            output_fn(
+            _esinos_feedback(input_fn, output_fn, 'warning',
                 "Enter at least one page reference."
             )
 
@@ -105,7 +107,7 @@ def _read_references(
 
         except ValueError:
 
-            output_fn(
+            _esinos_feedback(input_fn, output_fn, 'warning',
                 "Page references must be integers."
             )
 
@@ -116,7 +118,7 @@ def _read_references(
             for page in references
         ):
 
-            output_fn(
+            _esinos_feedback(input_fn, output_fn, 'warning',
                 "Page references cannot be negative."
             )
 
@@ -488,6 +490,6 @@ def run_replacement_menu(
 
     except (EOFError, KeyboardInterrupt):
 
-        output_fn(
+        _esinos_feedback(input_fn, output_fn, 'info',
             "\nReturning to main menu."
         )

@@ -9,6 +9,8 @@ from esinos.ui.memory.reports.tlb_report import (
 
 from esinos.ui.common.prompts import read_prompt as _esinos_prompt
 
+from esinos.ui.common.feedback import emit_feedback as _esinos_feedback
+
 
 MAX_PAGES = 256
 MAX_FRAMES = 256
@@ -45,12 +47,12 @@ def _read_integer(
 
         except ValueError:
 
-            output_fn("Enter a valid integer.")
+            _esinos_feedback(input_fn, output_fn, 'warning', "Enter a valid integer.")
             continue
 
         if not minimum <= value <= maximum:
 
-            output_fn(
+            _esinos_feedback(input_fn, output_fn, 'warning',
                 f"Enter a value between "
                 f"{minimum} and {maximum}."
             )
@@ -79,7 +81,7 @@ def _read_addresses(
 
         if not tokens:
 
-            output_fn(
+            _esinos_feedback(input_fn, output_fn, 'warning',
                 "Enter at least one logical address."
             )
 
@@ -102,7 +104,7 @@ def _read_addresses(
 
         except ValueError:
 
-            output_fn(
+            _esinos_feedback(input_fn, output_fn, 'warning',
                 "Logical addresses must be integers."
             )
 
@@ -113,7 +115,7 @@ def _read_addresses(
             for address in addresses
         ):
 
-            output_fn(
+            _esinos_feedback(input_fn, output_fn, 'warning',
                 f"Logical addresses must be "
                 f"between 0 and {maximum}."
             )
@@ -146,7 +148,7 @@ def _read_ram_strategy(
 
             return "LRU"
 
-        output_fn(
+        _esinos_feedback(input_fn, output_fn, 'warning',
             "Invalid RAM strategy."
         )
 
@@ -400,7 +402,7 @@ def run_tlb_menu(
                     )
                 )
 
-                output_fn(
+                _esinos_feedback(input_fn, output_fn, 'success',
                     f"RAM strategy updated: "
                     f"{ram_strategy}"
                 )
@@ -418,7 +420,7 @@ def run_tlb_menu(
                     )
                 )
 
-                output_fn(
+                _esinos_feedback(input_fn, output_fn, 'success',
                     f"TLB capacity updated: "
                     f"{tlb_capacity}"
                 )
@@ -441,7 +443,7 @@ def run_tlb_menu(
                     output_fn=output_fn,
                 )
 
-                output_fn(
+                _esinos_feedback(input_fn, output_fn, 'success',
                     "Configuration updated."
                 )
 
@@ -451,7 +453,7 @@ def run_tlb_menu(
 
             elif choice == "0":
 
-                output_fn(
+                _esinos_feedback(input_fn, output_fn, 'info',
                     "Returning to main menu."
                 )
 
@@ -459,13 +461,13 @@ def run_tlb_menu(
 
             else:
 
-                output_fn(
+                _esinos_feedback(input_fn, output_fn, 'warning',
                     "Invalid option. "
                     "Please try again."
                 )
 
     except (EOFError, KeyboardInterrupt):
 
-        output_fn(
+        _esinos_feedback(input_fn, output_fn, 'info',
             "\nReturning to main menu."
         )

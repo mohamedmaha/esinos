@@ -19,6 +19,8 @@ from esinos.ui.memory.menus.tlb_menu import (
 
 from esinos.ui.common.prompts import read_prompt as _esinos_prompt
 
+from esinos.ui.common.feedback import emit_feedback as _esinos_feedback
+
 
 DEFAULT_MEMORY_ACCESS_NS = 100.0
 DEFAULT_TLB_LOOKUP_NS = 10.0
@@ -56,12 +58,12 @@ def _read_number(
 
         except ValueError:
 
-            output_fn("Enter a valid number.")
+            _esinos_feedback(input_fn, output_fn, 'warning', "Enter a valid number.")
             continue
 
         if not isfinite(value):
 
-            output_fn(
+            _esinos_feedback(input_fn, output_fn, 'warning',
                 "Enter a finite number."
             )
 
@@ -69,7 +71,7 @@ def _read_number(
 
         if not minimum <= value <= maximum:
 
-            output_fn(
+            _esinos_feedback(input_fn, output_fn, 'warning',
                 f"Enter a value between "
                 f"{minimum:g} and {maximum:g}."
             )
@@ -92,7 +94,7 @@ def _read_latencies(
 
     output_fn("")
     output_fn("LATENCY CONFIGURATION")
-    output_fn("All latency values are in nanoseconds.")
+    _esinos_feedback(input_fn, output_fn, 'info', "All latency values are in nanoseconds.")
 
     memory_access = _read_number(
         f"Memory access time "
@@ -143,7 +145,7 @@ def _read_probabilities(
 
     output_fn("")
     output_fn("ACCESS PROBABILITIES")
-    output_fn("Enter rates as percentages.")
+    _esinos_feedback(input_fn, output_fn, 'info', "Enter rates as percentages.")
 
     while True:
 
@@ -165,7 +167,7 @@ def _read_probabilities(
 
         if hit_percentage + fault_percentage > 100:
 
-            output_fn(
+            _esinos_feedback(input_fn, output_fn, 'warning',
                 "TLB hit rate and page fault rate "
                 "cannot exceed 100% together."
             )
@@ -476,7 +478,7 @@ def run_eat_menu(
                     output_fn=output_fn,
                 )
 
-                output_fn(
+                _esinos_feedback(input_fn, output_fn, 'success',
                     "Latency configuration updated."
                 )
 
@@ -491,7 +493,7 @@ def run_eat_menu(
                     output_fn=output_fn,
                 )
 
-                output_fn(
+                _esinos_feedback(input_fn, output_fn, 'success',
                     "Memory configuration updated."
                 )
 
@@ -501,7 +503,7 @@ def run_eat_menu(
 
             elif choice == "0":
 
-                output_fn(
+                _esinos_feedback(input_fn, output_fn, 'info',
                     "Returning to main menu."
                 )
 
@@ -509,12 +511,12 @@ def run_eat_menu(
 
             else:
 
-                output_fn(
+                _esinos_feedback(input_fn, output_fn, 'warning',
                     "Invalid option. Please try again."
                 )
 
     except (EOFError, KeyboardInterrupt):
 
-        output_fn(
+        _esinos_feedback(input_fn, output_fn, 'info',
             "\nReturning to main menu."
         )

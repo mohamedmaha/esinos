@@ -6,6 +6,8 @@ from esinos.memory.paging.address_translation import PageFaultError
 
 from esinos.ui.common.prompts import read_prompt as _esinos_prompt
 
+from esinos.ui.common.feedback import emit_feedback as _esinos_feedback
+
 def _read_integer(
     prompt,
     *,
@@ -26,7 +28,7 @@ def _read_integer(
 
         except ValueError:
 
-            output_fn(
+            _esinos_feedback(input_fn, output_fn, 'warning',
                 "Enter a valid integer."
             )
 
@@ -34,7 +36,7 @@ def _read_integer(
 
         if not minimum <= value <= maximum:
 
-            output_fn(
+            _esinos_feedback(input_fn, output_fn, 'warning',
                 f"Enter a value between "
                 f"{minimum} and {maximum}."
             )
@@ -359,7 +361,7 @@ def run_paging_menu(
 
                     if console is None:
 
-                        output_fn(
+                        _esinos_feedback(input_fn, output_fn, 'warning',
                             f"Page fault: page "
                             f"{error.page_number} "
                             f"is not present."
@@ -449,7 +451,7 @@ def run_paging_menu(
 
         if console is None:
 
-            output_fn("\nReturning to main menu.")
+            _esinos_feedback(input_fn, output_fn, 'info', "\nReturning to main menu.")
 
         else:
 

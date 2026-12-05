@@ -4,6 +4,8 @@ from esinos.scheduling.models.process import Process
 
 from esinos.ui.common.prompts import read_prompt as _esinos_prompt
 
+from esinos.ui.common.feedback import emit_feedback as _esinos_feedback
+
 
 MAX_CUSTOM_PROCESSES = 20
 
@@ -29,19 +31,19 @@ def read_integer(
             try:
                 value = int(raw)
             except ValueError:
-                output_fn(
+                _esinos_feedback(input_fn, output_fn, 'warning',
                     "Invalid value. Enter an integer."
                 )
                 continue
 
         if value < minimum:
-            output_fn(
+            _esinos_feedback(input_fn, output_fn, 'warning',
                 f"Value must be >= {minimum}."
             )
             continue
 
         if maximum is not None and value > maximum:
-            output_fn(
+            _esinos_feedback(input_fn, output_fn, 'warning',
                 f"Value must be <= {maximum}."
             )
             continue
@@ -175,7 +177,7 @@ def read_processes(
 
     else:
 
-        output_fn(
+        _esinos_feedback(input_fn, output_fn, 'success',
             f"\n{len(processes)} processes created successfully."
         )
 

@@ -19,6 +19,8 @@ from esinos.ui.scheduling.menus.process_input import (
 
 from esinos.ui.common.prompts import read_prompt as _esinos_prompt
 
+from esinos.ui.common.feedback import emit_feedback as _esinos_feedback
+
 
 def run_custom_scheduling(
     *,
@@ -70,11 +72,11 @@ def run_custom_scheduling(
             ).strip()
 
             if choice == "0":
-                output_fn("Returning to main menu.")
+                _esinos_feedback(input_fn, output_fn, 'info', "Returning to main menu.")
                 return
 
             if choice not in ("1", "2", "3", "4", "5"):
-                output_fn(
+                _esinos_feedback(input_fn, output_fn, 'warning',
                     "Invalid option. Please try again."
                 )
                 continue
@@ -189,7 +191,7 @@ def run_custom_scheduling(
             output_fn("\n" + report)
 
     except (EOFError, KeyboardInterrupt):
-        output_fn("\nReturning to main menu.")
+        _esinos_feedback(input_fn, output_fn, 'info', "\nReturning to main menu.")
         return
 
 

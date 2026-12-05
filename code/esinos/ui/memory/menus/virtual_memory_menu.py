@@ -7,6 +7,8 @@ from esinos.ui.memory.reports.virtual_memory_report import (
 
 from esinos.ui.common.prompts import read_prompt as _esinos_prompt
 
+from esinos.ui.common.feedback import emit_feedback as _esinos_feedback
+
 
 MAX_PAGES = 256
 MAX_FRAMES = 256
@@ -43,12 +45,12 @@ def _read_integer(
 
         except ValueError:
 
-            output_fn("Enter a valid integer.")
+            _esinos_feedback(input_fn, output_fn, 'warning', "Enter a valid integer.")
             continue
 
         if not minimum <= value <= maximum:
 
-            output_fn(
+            _esinos_feedback(input_fn, output_fn, 'warning',
                 f"Enter a value between "
                 f"{minimum} and {maximum}."
             )
@@ -78,7 +80,7 @@ def _read_addresses(
 
         if not tokens:
 
-            output_fn(
+            _esinos_feedback(input_fn, output_fn, 'warning',
                 "Enter at least one logical address."
             )
 
@@ -101,7 +103,7 @@ def _read_addresses(
 
         except ValueError:
 
-            output_fn(
+            _esinos_feedback(input_fn, output_fn, 'warning',
                 "Logical addresses must be integers."
             )
 
@@ -112,7 +114,7 @@ def _read_addresses(
             for address in addresses
         ):
 
-            output_fn(
+            _esinos_feedback(input_fn, output_fn, 'warning',
                 f"Logical addresses must be "
                 f"between 0 and {maximum}."
             )
@@ -461,7 +463,7 @@ def run_virtual_memory_menu(
                 )
 
                 if console is None:
-                    output_fn("Configuration updated.")
+                    _esinos_feedback(input_fn, output_fn, 'success', "Configuration updated.")
                 else:
                     console.print(
                         status_message("Configuration updated.", level="success"),
@@ -475,7 +477,7 @@ def run_virtual_memory_menu(
             elif choice == "0":
 
                 if console is None:
-                    output_fn("Returning to main menu.")
+                    _esinos_feedback(input_fn, output_fn, 'info', "Returning to main menu.")
                 else:
                     console.print(
                         status_message("Returning to main menu.", level="info"),
@@ -486,13 +488,13 @@ def run_virtual_memory_menu(
 
             else:
 
-                output_fn(
+                _esinos_feedback(input_fn, output_fn, 'warning',
                     "Invalid option. "
                     "Please try again."
                 )
 
     except (EOFError, KeyboardInterrupt):
 
-        output_fn(
+        _esinos_feedback(input_fn, output_fn, 'info',
             "\nReturning to main menu."
         )

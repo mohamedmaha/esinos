@@ -23,6 +23,8 @@ from esinos.ui.filesystem.filesystem_menu import run_filesystem_menu
 
 from esinos.ui.common.prompts import read_prompt as _esinos_prompt
 
+from esinos.ui.common.feedback import emit_feedback as _esinos_feedback
+
 
 # ==================================================
 # CPU SCHEDULING DEMONSTRATIONS
@@ -388,7 +390,7 @@ def run_menu() -> int:
             choice = _esinos_prompt(input, print, 'brand', "Select an option: ").strip()
 
             if choice == "0":
-                print("Exiting ESINOS.")
+                _esinos_feedback(input, print, 'info', "Exiting ESINOS.")
                 return 0
 
             elif choice == "1":
@@ -419,7 +421,7 @@ def run_menu() -> int:
                         raise ValueError
 
                 except ValueError:
-                    print(
+                    _esinos_feedback(input, print, 'warning',
                         "Invalid quantum. Enter a positive integer."
                     )
                     continue
@@ -457,10 +459,10 @@ def run_menu() -> int:
                 run_filesystem_menu()
 
             else:
-                print("Invalid option. Please try again.")
+                _esinos_feedback(input, print, 'warning', "Invalid option. Please try again.")
 
         except (EOFError, KeyboardInterrupt):
-            print("\nExiting ESINOS.")
+            _esinos_feedback(input, print, 'info', "\nExiting ESINOS.")
             return 0
 
 
