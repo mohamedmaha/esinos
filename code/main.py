@@ -312,36 +312,38 @@ def run_menu() -> int:
     """Display the interactive ESINOS main menu."""
 
     while True:
-        print()
-        print("=" * 64)
-        print("                         E S I N O S")
-        print("          EDUCATIONAL OPERATING SYSTEM SIMULATOR")
-        print("                    ESINOS - OS Simulator")
-        print("=" * 64)
+        from esinos.ui.common.main_menu import show_main_menu
+        if not show_main_menu():
+            print()
+            print("=" * 64)
+            print("                         E S I N O S")
+            print("          EDUCATIONAL OPERATING SYSTEM SIMULATOR")
+            print("                    ESINOS - OS Simulator")
+            print("=" * 64)
 
-        print("\nMAIN MENU")
+            print("\nMAIN MENU")
 
-        print("\nCPU SCHEDULING")
-        print("[1] FCFS Scheduling")
-        print("[2] SJF Scheduling")
-        print("[3] Round Robin Scheduling")
-        print("[4] Priority Scheduling")
-        print("[5] Compare All Algorithms")
-        print("[6] Custom CPU Scheduling")
+            print("\nCPU SCHEDULING")
+            print("[1] FCFS Scheduling")
+            print("[2] SJF Scheduling")
+            print("[3] Round Robin Scheduling")
+            print("[4] Priority Scheduling")
+            print("[5] Compare All Algorithms")
+            print("[6] Custom CPU Scheduling")
 
-        print("\nMEMORY MANAGEMENT")
-        print("[7] Memory Management")
-        print("[8] Paging & Address Translation")
-        print("[9] Page Replacement")
-        print("[10] Virtual Memory")
-        print("[11] TLB Management")
-        print("[12] Effective Access Time")
+            print("\nMEMORY MANAGEMENT")
+            print("[7] Memory Management")
+            print("[8] Paging & Address Translation")
+            print("[9] Page Replacement")
+            print("[10] Virtual Memory")
+            print("[11] TLB Management")
+            print("[12] Effective Access Time")
 
-        print("\nFILE SYSTEM")
-        print("[13] Inode-Based File System")
+            print("\nFILE SYSTEM")
+            print("[13] Inode-Based File System")
 
-        print("\n[0] Exit")
-        print("=" * 64)
+            print("\n[0] Exit")
+            print("=" * 64)
 
         try:
             choice = input("Select an option: ").strip()
