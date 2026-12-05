@@ -1,10 +1,10 @@
 
 import pytest
 
-from esinos.filesystem.filesystem import FileSystem
-from esinos.filesystem.disk import VirtualDisk
-from esinos.filesystem.consistency import check_filesystem
-from esinos.filesystem.superblock import BITMAP_OFFSET
+from esinos.filesystem.core.filesystem import FileSystem
+from esinos.filesystem.storage.disk import VirtualDisk
+from esinos.filesystem.analysis.consistency import check_filesystem
+from esinos.filesystem.storage.superblock import BITMAP_OFFSET
 
 from esinos.ui.filesystem_report import (
     render_file_listing,

@@ -6,12 +6,10 @@ from dataclasses import dataclass
 
 import pytest
 
-from esinos.filesystem import persistence
-from esinos.filesystem.filesystem import FileSystem
-from esinos.filesystem.consistency import (
-    check_image,
-    check_filesystem,
-)
+from esinos.filesystem.storage import persistence
+from esinos.filesystem.core.filesystem import FileSystem
+from esinos.filesystem.analysis.consistency import check_image
+from esinos.filesystem.analysis.consistency import check_filesystem
 from esinos.ui.filesystem_menu import run_filesystem_menu
 
 

@@ -5,20 +5,16 @@ from dataclasses import FrozenInstanceError
 
 import pytest
 
-from esinos.filesystem.disk import VirtualDisk
+from esinos.filesystem.storage.disk import VirtualDisk
 
-from esinos.filesystem.superblock import (
-    Superblock,
-    INODE_TABLE_OFFSET,
-    INODE_SIZE,
-)
+from esinos.filesystem.storage.superblock import Superblock
+from esinos.filesystem.storage.superblock import INODE_TABLE_OFFSET
+from esinos.filesystem.storage.superblock import INODE_SIZE
 
-from esinos.filesystem.inode import (
-    Inode,
-    INODE_STRUCT,
-    UNUSED_POINTER,
-    required_blocks,
-)
+from esinos.filesystem.metadata.inode import Inode
+from esinos.filesystem.metadata.inode import INODE_STRUCT
+from esinos.filesystem.metadata.inode import UNUSED_POINTER
+from esinos.filesystem.metadata.inode import required_blocks
 
 
 # ==================================================

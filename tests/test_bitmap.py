@@ -3,16 +3,14 @@ import random
 
 import pytest
 
-from esinos.filesystem.bitmap import BlockBitmap
-from esinos.filesystem.disk import VirtualDisk
+from esinos.filesystem.storage.bitmap import BlockBitmap
+from esinos.filesystem.storage.disk import VirtualDisk
 
-from esinos.filesystem.superblock import (
-    Superblock,
-    BITMAP_OFFSET,
-    BITMAP_SIZE,
-    DATA_OFFSET,
-    DISK_SIZE,
-)
+from esinos.filesystem.storage.superblock import Superblock
+from esinos.filesystem.storage.superblock import BITMAP_OFFSET
+from esinos.filesystem.storage.superblock import BITMAP_SIZE
+from esinos.filesystem.storage.superblock import DATA_OFFSET
+from esinos.filesystem.storage.superblock import DISK_SIZE
 
 
 # ==================================================

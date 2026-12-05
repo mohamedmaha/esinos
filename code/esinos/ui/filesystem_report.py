@@ -1,18 +1,16 @@
 
-from esinos.filesystem.filesystem import FileSystem
-from esinos.filesystem.consistency import ConsistencyReport
+from esinos.filesystem.core.filesystem import FileSystem
+from esinos.filesystem.analysis.consistency import ConsistencyReport
 
-from esinos.filesystem.superblock import (
-    SUPERBLOCK_SIZE,
-    BITMAP_OFFSET,
-    BITMAP_SIZE,
-    INODE_TABLE_OFFSET,
-    INODE_TABLE_SIZE,
-    DIRECTORY_OFFSET,
-    DIRECTORY_SIZE,
-    DATA_OFFSET,
-    DATA_SIZE,
-)
+from esinos.filesystem.storage.superblock import SUPERBLOCK_SIZE
+from esinos.filesystem.storage.superblock import BITMAP_OFFSET
+from esinos.filesystem.storage.superblock import BITMAP_SIZE
+from esinos.filesystem.storage.superblock import INODE_TABLE_OFFSET
+from esinos.filesystem.storage.superblock import INODE_TABLE_SIZE
+from esinos.filesystem.storage.superblock import DIRECTORY_OFFSET
+from esinos.filesystem.storage.superblock import DIRECTORY_SIZE
+from esinos.filesystem.storage.superblock import DATA_OFFSET
+from esinos.filesystem.storage.superblock import DATA_SIZE
 
 
 REPORT_WIDTH = 76

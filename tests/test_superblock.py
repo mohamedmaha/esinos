@@ -3,31 +3,29 @@ from dataclasses import FrozenInstanceError, replace
 
 import pytest
 
-from esinos.filesystem.disk import VirtualDisk
+from esinos.filesystem.storage.disk import VirtualDisk
 
-from esinos.filesystem.superblock import (
-    MAGIC,
-    SUPERBLOCK_SIZE,
-    SUPERBLOCK_STRUCT,
-    BLOCK_SIZE,
-    DATA_BLOCK_COUNT,
-    INODE_COUNT,
-    INODE_SIZE,
-    DIRECT_POINTERS,
-    DIRECTORY_ENTRY_SIZE,
-    MAX_FILENAME_BYTES,
-    MAX_FILE_SIZE,
-    BITMAP_OFFSET,
-    BITMAP_SIZE,
-    INODE_TABLE_OFFSET,
-    INODE_TABLE_SIZE,
-    DIRECTORY_OFFSET,
-    DIRECTORY_SIZE,
-    DATA_OFFSET,
-    DATA_SIZE,
-    DISK_SIZE,
-    Superblock,
-)
+from esinos.filesystem.storage.superblock import MAGIC
+from esinos.filesystem.storage.superblock import SUPERBLOCK_SIZE
+from esinos.filesystem.storage.superblock import SUPERBLOCK_STRUCT
+from esinos.filesystem.storage.superblock import BLOCK_SIZE
+from esinos.filesystem.storage.superblock import DATA_BLOCK_COUNT
+from esinos.filesystem.storage.superblock import INODE_COUNT
+from esinos.filesystem.storage.superblock import INODE_SIZE
+from esinos.filesystem.storage.superblock import DIRECT_POINTERS
+from esinos.filesystem.storage.superblock import DIRECTORY_ENTRY_SIZE
+from esinos.filesystem.storage.superblock import MAX_FILENAME_BYTES
+from esinos.filesystem.storage.superblock import MAX_FILE_SIZE
+from esinos.filesystem.storage.superblock import BITMAP_OFFSET
+from esinos.filesystem.storage.superblock import BITMAP_SIZE
+from esinos.filesystem.storage.superblock import INODE_TABLE_OFFSET
+from esinos.filesystem.storage.superblock import INODE_TABLE_SIZE
+from esinos.filesystem.storage.superblock import DIRECTORY_OFFSET
+from esinos.filesystem.storage.superblock import DIRECTORY_SIZE
+from esinos.filesystem.storage.superblock import DATA_OFFSET
+from esinos.filesystem.storage.superblock import DATA_SIZE
+from esinos.filesystem.storage.superblock import DISK_SIZE
+from esinos.filesystem.storage.superblock import Superblock
 
 
 # ==================================================

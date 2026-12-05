@@ -1,14 +1,12 @@
 
 from pathlib import Path
 
-from esinos.filesystem.filesystem import FileSystem
-from esinos.filesystem.consistency import check_filesystem
-from esinos.filesystem.persistence import replace_image
-from esinos.filesystem.superblock import (
-    Superblock,
-    SUPERBLOCK_SIZE,
-    DISK_SIZE,
-)
+from esinos.filesystem.core.filesystem import FileSystem
+from esinos.filesystem.analysis.consistency import check_filesystem
+from esinos.filesystem.storage.persistence import replace_image
+from esinos.filesystem.storage.superblock import Superblock
+from esinos.filesystem.storage.superblock import SUPERBLOCK_SIZE
+from esinos.filesystem.storage.superblock import DISK_SIZE
 
 from esinos.ui.filesystem_report import (
     render_file_listing,

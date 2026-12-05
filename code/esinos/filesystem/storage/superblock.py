@@ -3,10 +3,8 @@ import struct
 
 from dataclasses import dataclass, fields
 
-from esinos.filesystem.disk import (
-    DEFAULT_DISK_SIZE,
-    VirtualDisk,
-)
+from esinos.filesystem.storage.disk import DEFAULT_DISK_SIZE
+from esinos.filesystem.storage.disk import VirtualDisk
 
 
 # ==================================================

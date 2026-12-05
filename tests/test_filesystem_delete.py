@@ -1,21 +1,19 @@
 
 import pytest
 
-from esinos.filesystem.bitmap import BlockBitmap
-from esinos.filesystem.disk import VirtualDisk
-from esinos.filesystem.inode import Inode
-from esinos.filesystem.inode_table import InodeTable
-from esinos.filesystem.directory import RootDirectory
-from esinos.filesystem.filesystem import FileSystem
+from esinos.filesystem.storage.bitmap import BlockBitmap
+from esinos.filesystem.storage.disk import VirtualDisk
+from esinos.filesystem.metadata.inode import Inode
+from esinos.filesystem.metadata.inode_table import InodeTable
+from esinos.filesystem.metadata.directory import RootDirectory
+from esinos.filesystem.core.filesystem import FileSystem
 
-from esinos.filesystem.superblock import (
-    Superblock,
-    DATA_OFFSET,
-    BLOCK_SIZE,
-    BITMAP_OFFSET,
-    BITMAP_SIZE,
-    DISK_SIZE,
-)
+from esinos.filesystem.storage.superblock import Superblock
+from esinos.filesystem.storage.superblock import DATA_OFFSET
+from esinos.filesystem.storage.superblock import BLOCK_SIZE
+from esinos.filesystem.storage.superblock import BITMAP_OFFSET
+from esinos.filesystem.storage.superblock import BITMAP_SIZE
+from esinos.filesystem.storage.superblock import DISK_SIZE
 
 
 # ==============================================

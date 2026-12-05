@@ -7,7 +7,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from collections.abc import Iterator
 
-from esinos.filesystem.superblock import DISK_SIZE
+from esinos.filesystem.storage.superblock import DISK_SIZE
 
 
 def _validate_image(image: bytes) -> None:

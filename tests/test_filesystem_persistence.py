@@ -3,9 +3,10 @@ from pathlib import Path
 
 import pytest
 
-from esinos.filesystem import persistence
-from esinos.filesystem.filesystem import FileSystem
-from esinos.filesystem.superblock import Superblock, DISK_SIZE
+from esinos.filesystem.storage import persistence
+from esinos.filesystem.core.filesystem import FileSystem
+from esinos.filesystem.storage.superblock import Superblock
+from esinos.filesystem.storage.superblock import DISK_SIZE
 
 
 # ==============================================

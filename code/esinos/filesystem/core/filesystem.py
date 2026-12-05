@@ -2,33 +2,28 @@
 from dataclasses import dataclass
 from pathlib import Path
 
-from esinos.filesystem.disk import VirtualDisk
-from esinos.filesystem.bitmap import BlockBitmap
-from esinos.filesystem.inode import Inode, required_blocks
-from esinos.filesystem.inode_table import InodeTable
-from esinos.filesystem.statistics import FileSystemStatistics
-from esinos.filesystem.persistence import (
-    create_image,
-    replace_image,
-)
-from esinos.filesystem.directory import (
-    DirectoryEntry,
-    RootDirectory,
-)
-from esinos.filesystem.superblock import (
-    Superblock,
-    SUPERBLOCK_SIZE,
-    BITMAP_OFFSET,
-    BITMAP_SIZE,
-    INODE_TABLE_OFFSET,
-    INODE_TABLE_SIZE,
-    DIRECTORY_OFFSET,
-    DIRECTORY_SIZE,
-    DATA_BLOCK_COUNT,
-    BLOCK_SIZE,
-    DATA_OFFSET,
-    DISK_SIZE,
-)
+from esinos.filesystem.storage.disk import VirtualDisk
+from esinos.filesystem.storage.bitmap import BlockBitmap
+from esinos.filesystem.metadata.inode import Inode
+from esinos.filesystem.metadata.inode import required_blocks
+from esinos.filesystem.metadata.inode_table import InodeTable
+from esinos.filesystem.analysis.statistics import FileSystemStatistics
+from esinos.filesystem.storage.persistence import create_image
+from esinos.filesystem.storage.persistence import replace_image
+from esinos.filesystem.metadata.directory import DirectoryEntry
+from esinos.filesystem.metadata.directory import RootDirectory
+from esinos.filesystem.storage.superblock import Superblock
+from esinos.filesystem.storage.superblock import SUPERBLOCK_SIZE
+from esinos.filesystem.storage.superblock import BITMAP_OFFSET
+from esinos.filesystem.storage.superblock import BITMAP_SIZE
+from esinos.filesystem.storage.superblock import INODE_TABLE_OFFSET
+from esinos.filesystem.storage.superblock import INODE_TABLE_SIZE
+from esinos.filesystem.storage.superblock import DIRECTORY_OFFSET
+from esinos.filesystem.storage.superblock import DIRECTORY_SIZE
+from esinos.filesystem.storage.superblock import DATA_BLOCK_COUNT
+from esinos.filesystem.storage.superblock import BLOCK_SIZE
+from esinos.filesystem.storage.superblock import DATA_OFFSET
+from esinos.filesystem.storage.superblock import DISK_SIZE
 
 
 @dataclass

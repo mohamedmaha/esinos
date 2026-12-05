@@ -3,16 +3,14 @@ import struct
 
 from dataclasses import dataclass
 
-from esinos.filesystem.disk import VirtualDisk
+from esinos.filesystem.storage.disk import VirtualDisk
 
-from esinos.filesystem.superblock import (
-    INODE_COUNT,
-    MAX_FILENAME_BYTES,
-    DIRECTORY_ENTRY_SIZE,
-    DIRECTORY_OFFSET,
-    DIRECTORY_SIZE,
-    Superblock,
-)
+from esinos.filesystem.storage.superblock import INODE_COUNT
+from esinos.filesystem.storage.superblock import MAX_FILENAME_BYTES
+from esinos.filesystem.storage.superblock import DIRECTORY_ENTRY_SIZE
+from esinos.filesystem.storage.superblock import DIRECTORY_OFFSET
+from esinos.filesystem.storage.superblock import DIRECTORY_SIZE
+from esinos.filesystem.storage.superblock import Superblock
 
 
 # ==================================================

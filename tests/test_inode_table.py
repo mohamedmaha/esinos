@@ -1,17 +1,15 @@
 
 import pytest
 
-from esinos.filesystem.disk import VirtualDisk
-from esinos.filesystem.inode import Inode
-from esinos.filesystem.inode_table import InodeTable
+from esinos.filesystem.storage.disk import VirtualDisk
+from esinos.filesystem.metadata.inode import Inode
+from esinos.filesystem.metadata.inode_table import InodeTable
 
-from esinos.filesystem.superblock import (
-    Superblock,
-    INODE_TABLE_OFFSET,
-    INODE_TABLE_SIZE,
-    INODE_SIZE,
-    DATA_OFFSET,
-)
+from esinos.filesystem.storage.superblock import Superblock
+from esinos.filesystem.storage.superblock import INODE_TABLE_OFFSET
+from esinos.filesystem.storage.superblock import INODE_TABLE_SIZE
+from esinos.filesystem.storage.superblock import INODE_SIZE
+from esinos.filesystem.storage.superblock import DATA_OFFSET
 
 
 # ==================================================

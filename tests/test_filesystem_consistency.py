@@ -1,27 +1,23 @@
 
 import pytest
 
-from esinos.filesystem.disk import VirtualDisk
-from esinos.filesystem.inode import Inode
-from esinos.filesystem.directory import DirectoryEntry
-from esinos.filesystem.filesystem import FileSystem
+from esinos.filesystem.storage.disk import VirtualDisk
+from esinos.filesystem.metadata.inode import Inode
+from esinos.filesystem.metadata.directory import DirectoryEntry
+from esinos.filesystem.core.filesystem import FileSystem
 
-from esinos.filesystem.consistency import (
-    ConsistencyReport,
-    check_image,
-    check_filesystem,
-)
+from esinos.filesystem.analysis.consistency import ConsistencyReport
+from esinos.filesystem.analysis.consistency import check_image
+from esinos.filesystem.analysis.consistency import check_filesystem
 
-from esinos.filesystem.superblock import (
-    DISK_SIZE,
-    DATA_OFFSET,
-    BLOCK_SIZE,
-    BITMAP_OFFSET,
-    INODE_TABLE_OFFSET,
-    INODE_SIZE,
-    DIRECTORY_OFFSET,
-    DIRECTORY_ENTRY_SIZE,
-)
+from esinos.filesystem.storage.superblock import DISK_SIZE
+from esinos.filesystem.storage.superblock import DATA_OFFSET
+from esinos.filesystem.storage.superblock import BLOCK_SIZE
+from esinos.filesystem.storage.superblock import BITMAP_OFFSET
+from esinos.filesystem.storage.superblock import INODE_TABLE_OFFSET
+from esinos.filesystem.storage.superblock import INODE_SIZE
+from esinos.filesystem.storage.superblock import DIRECTORY_OFFSET
+from esinos.filesystem.storage.superblock import DIRECTORY_ENTRY_SIZE
 
 
 # ==================================================

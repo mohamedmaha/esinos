@@ -3,22 +3,18 @@ from dataclasses import FrozenInstanceError
 
 import pytest
 
-from esinos.filesystem.disk import VirtualDisk
+from esinos.filesystem.storage.disk import VirtualDisk
 
-from esinos.filesystem.directory import (
-    DirectoryEntry,
-    RootDirectory,
-    DIRECTORY_ENTRY_STRUCT,
-    validate_filename,
-)
+from esinos.filesystem.metadata.directory import DirectoryEntry
+from esinos.filesystem.metadata.directory import RootDirectory
+from esinos.filesystem.metadata.directory import DIRECTORY_ENTRY_STRUCT
+from esinos.filesystem.metadata.directory import validate_filename
 
-from esinos.filesystem.superblock import (
-    Superblock,
-    DIRECTORY_OFFSET,
-    DIRECTORY_SIZE,
-    DIRECTORY_ENTRY_SIZE,
-    DATA_OFFSET,
-)
+from esinos.filesystem.storage.superblock import Superblock
+from esinos.filesystem.storage.superblock import DIRECTORY_OFFSET
+from esinos.filesystem.storage.superblock import DIRECTORY_SIZE
+from esinos.filesystem.storage.superblock import DIRECTORY_ENTRY_SIZE
+from esinos.filesystem.storage.superblock import DATA_OFFSET
 
 
 # ==================================================

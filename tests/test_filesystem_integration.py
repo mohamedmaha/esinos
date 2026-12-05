@@ -4,10 +4,10 @@ import sys
 
 from pathlib import Path
 
-from esinos.filesystem.filesystem import FileSystem
-from esinos.filesystem.disk import VirtualDisk
-from esinos.filesystem.consistency import check_filesystem
-from esinos.filesystem.superblock import BITMAP_OFFSET
+from esinos.filesystem.core.filesystem import FileSystem
+from esinos.filesystem.storage.disk import VirtualDisk
+from esinos.filesystem.analysis.consistency import check_filesystem
+from esinos.filesystem.storage.superblock import BITMAP_OFFSET
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]

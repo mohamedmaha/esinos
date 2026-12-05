@@ -1,14 +1,12 @@
 
 from collections.abc import Iterable
 
-from esinos.filesystem.disk import VirtualDisk
+from esinos.filesystem.storage.disk import VirtualDisk
 
-from esinos.filesystem.superblock import (
-    BITMAP_OFFSET,
-    BITMAP_SIZE,
-    DATA_BLOCK_COUNT,
-    Superblock,
-)
+from esinos.filesystem.storage.superblock import BITMAP_OFFSET
+from esinos.filesystem.storage.superblock import BITMAP_SIZE
+from esinos.filesystem.storage.superblock import DATA_BLOCK_COUNT
+from esinos.filesystem.storage.superblock import Superblock
 
 
 class BlockBitmap:

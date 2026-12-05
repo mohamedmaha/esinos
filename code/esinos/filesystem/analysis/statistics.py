@@ -1,15 +1,13 @@
 
 from dataclasses import dataclass
 
-from esinos.filesystem.superblock import (
-    BLOCK_SIZE,
-    DATA_BLOCK_COUNT,
-    INODE_COUNT,
-    DIRECT_POINTERS,
-    DATA_SIZE,
-    DATA_OFFSET,
-    DISK_SIZE,
-)
+from esinos.filesystem.storage.superblock import BLOCK_SIZE
+from esinos.filesystem.storage.superblock import DATA_BLOCK_COUNT
+from esinos.filesystem.storage.superblock import INODE_COUNT
+from esinos.filesystem.storage.superblock import DIRECT_POINTERS
+from esinos.filesystem.storage.superblock import DATA_SIZE
+from esinos.filesystem.storage.superblock import DATA_OFFSET
+from esinos.filesystem.storage.superblock import DISK_SIZE
 
 
 @dataclass(frozen=True, slots=True)

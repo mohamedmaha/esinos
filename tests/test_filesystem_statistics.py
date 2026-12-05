@@ -3,15 +3,13 @@ from dataclasses import FrozenInstanceError
 
 import pytest
 
-from esinos.filesystem.disk import VirtualDisk
-from esinos.filesystem.inode import Inode
-from esinos.filesystem.filesystem import FileSystem
-from esinos.filesystem.statistics import FileSystemStatistics
+from esinos.filesystem.storage.disk import VirtualDisk
+from esinos.filesystem.metadata.inode import Inode
+from esinos.filesystem.core.filesystem import FileSystem
+from esinos.filesystem.analysis.statistics import FileSystemStatistics
 
-from esinos.filesystem.superblock import (
-    BITMAP_OFFSET,
-    BITMAP_SIZE,
-)
+from esinos.filesystem.storage.superblock import BITMAP_OFFSET
+from esinos.filesystem.storage.superblock import BITMAP_SIZE
 
 
 # ==============================================

@@ -4,25 +4,23 @@ import stat
 from dataclasses import dataclass
 from pathlib import Path
 
-from esinos.filesystem.bitmap import BlockBitmap
-from esinos.filesystem.inode import Inode
-from esinos.filesystem.directory import DirectoryEntry
+from esinos.filesystem.storage.bitmap import BlockBitmap
+from esinos.filesystem.metadata.inode import Inode
+from esinos.filesystem.metadata.directory import DirectoryEntry
 
-from esinos.filesystem.superblock import (
-    Superblock,
-    SUPERBLOCK_SIZE,
-    BITMAP_OFFSET,
-    BITMAP_SIZE,
-    INODE_COUNT,
-    INODE_SIZE,
-    INODE_TABLE_OFFSET,
-    DIRECTORY_OFFSET,
-    DIRECTORY_ENTRY_SIZE,
-    DATA_BLOCK_COUNT,
-    DATA_OFFSET,
-    BLOCK_SIZE,
-    DISK_SIZE,
-)
+from esinos.filesystem.storage.superblock import Superblock
+from esinos.filesystem.storage.superblock import SUPERBLOCK_SIZE
+from esinos.filesystem.storage.superblock import BITMAP_OFFSET
+from esinos.filesystem.storage.superblock import BITMAP_SIZE
+from esinos.filesystem.storage.superblock import INODE_COUNT
+from esinos.filesystem.storage.superblock import INODE_SIZE
+from esinos.filesystem.storage.superblock import INODE_TABLE_OFFSET
+from esinos.filesystem.storage.superblock import DIRECTORY_OFFSET
+from esinos.filesystem.storage.superblock import DIRECTORY_ENTRY_SIZE
+from esinos.filesystem.storage.superblock import DATA_BLOCK_COUNT
+from esinos.filesystem.storage.superblock import DATA_OFFSET
+from esinos.filesystem.storage.superblock import BLOCK_SIZE
+from esinos.filesystem.storage.superblock import DISK_SIZE
 
 
 # ==================================================
