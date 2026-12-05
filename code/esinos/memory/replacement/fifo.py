@@ -1,99 +1,142 @@
 
+"""FIFO page replacement algorithm for ESINOS.
+
+First In, First Out (FIFO) replaces the page that has been
+resident in physical memory for the longest time.
+
+A queue tracks occupied frames in their loading order.
+Page hits do not modify this order.
+
+Each memory access produces an immutable snapshot containing
+the frame state and replacement information.
+"""
+
 from collections import deque
 from collections.abc import Iterable
 
-from esinos.memory.replacement.replacement_result import PageReplacementStep
-from esinos.memory.replacement.replacement_result import PageReplacementResult
+from esinos.memory.replacement.replacement_result import (
+    PageReplacementResult,
+    PageReplacementStep,
+)
+
+
+# ============================================================
+# FIFO PAGE REPLACEMENT SIMULATION
+# ============================================================
 
 
 def simulate_fifo(
     references: Iterable[int],
     frame_count: int,
 ) -> PageReplacementResult:
-    """
-    Simulate FIFO page replacement.
+    """Simulate FIFO page replacement for a reference sequence.
 
-    The oldest loaded page is replaced first.
-    Page hits do not change the FIFO order.
+    Free frames are filled in ascending index order.
+    When all frames are occupied, the oldest loaded page
+    is replaced.
+
+    Args:
+        references: Sequence of non-negative logical page numbers.
+        frame_count: Number of available physical memory frames.
+
+    Returns:
+        A complete simulation result containing every access step.
+
+    Raises:
+        TypeError: If the frame count or page references have
+            invalid types.
+        ValueError: If the frame count is not positive or a page
+            number is negative.
     """
 
-    # Step 1: Validate frame count
+    # ========================================================
+    # 1. FRAME COUNT VALIDATION
+    # ========================================================
+
     if type(frame_count) is not int:
-        raise TypeError(
-            "frame_count must be an integer"
-        )
+        raise TypeError("frame_count must be an integer")
 
     if frame_count <= 0:
-        raise ValueError(
-            "frame_count must be positive"
-        )
+        raise ValueError("frame_count must be positive")
 
-    # Step 2: Validate reference sequence
+    # ========================================================
+    # 2. PAGE REFERENCE VALIDATION
+    # ========================================================
+
+    # Strings and bytes are not valid page reference sequences.
     if isinstance(references, (str, bytes)):
-        raise TypeError(
-            "references must contain integers"
-        )
+        raise TypeError("references must contain integers")
 
+    # Materialize the iterable once to support generators
+    # and validate the complete sequence before simulation.
     references = tuple(references)
 
     for page in references:
-
         if type(page) is not int:
-            raise TypeError(
-                "page numbers must be integers"
-            )
+            raise TypeError("page numbers must be integers")
 
         if page < 0:
-            raise ValueError(
-                "page numbers cannot be negative"
-            )
+            raise ValueError("page numbers cannot be negative")
 
-    # Step 3: Initialize physical memory
-    frames: list[int | None] = [
-        None
-    ] * frame_count
+    # ========================================================
+    # 3. SIMULATION INITIALIZATION
+    # ========================================================
 
+    # None represents an unoccupied physical memory frame.
+    frames: list[int | None] = [None] * frame_count
+
+    # Store frame indices in loading order:
+    # leftmost = oldest loaded page
+    # rightmost = most recently loaded page
     fifo_queue: deque[int] = deque()
 
+    # Preserve the complete execution history for reporting.
     steps: list[PageReplacementStep] = []
 
-    # Step 4: Process every page reference
-    for step_number, page in enumerate(
-        references, start=1
-    ):
+    # ========================================================
+    # 4. PAGE REFERENCE PROCESSING
+    # ========================================================
 
+    for step_number, page in enumerate(references, start=1):
         evicted_page = None
+        hit = page in frames
 
-        # CASE A: Page Hit
-        if page in frames:
+        # ----------------------------------------------------
+        # Case A: Page hit
+        # ----------------------------------------------------
 
-            hit = True
+        if hit:
             frame_number = frames.index(page)
 
-        # CASE B: Page Fault
+            # FIFO tracks loading order, not access frequency.
+            # A page hit must not change the queue.
+
+        # ----------------------------------------------------
+        # Case B: Page fault
+        # ----------------------------------------------------
+
         else:
-
-            hit = False
-
-            # A free frame is available
             if None in frames:
-
+                # Fill the lowest-numbered available frame.
                 frame_number = frames.index(None)
 
-            # All frames are occupied
             else:
-
+                # Memory is full: remove the oldest loaded page.
                 frame_number = fifo_queue.popleft()
-
                 evicted_page = frames[frame_number]
 
-            # Load the requested page
+            # Load the requested page into the selected frame.
             frames[frame_number] = page
 
-            # Add the frame to the FIFO queue
+            # The loaded page becomes the newest FIFO entry.
             fifo_queue.append(frame_number)
 
-        # Step 5: Save an immutable snapshot
+        # ====================================================
+        # 5. EXECUTION SNAPSHOT
+        # ====================================================
+
+        # Convert the mutable frame list into an immutable tuple
+        # so subsequent accesses cannot alter previous steps.
         steps.append(
             PageReplacementStep(
                 step_number=step_number,
@@ -105,7 +148,10 @@ def simulate_fifo(
             )
         )
 
-    # Step 6: Return the complete simulation
+    # ========================================================
+    # 6. FINAL SIMULATION RESULT
+    # ========================================================
+
     return PageReplacementResult(
         algorithm="FIFO",
         frame_count=frame_count,
