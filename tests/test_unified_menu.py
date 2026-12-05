@@ -57,19 +57,19 @@ def test_unified_main_menu_options():
     output = run_esinos(["0"])
 
     expected_options = [
-        "[1] CPU Scheduling - FCFS Demo",
-        "[2] CPU Scheduling - SJF Demo",
-        "[3] Compare FCFS vs SJF",
-        "[4] CPU Scheduling - Round Robin",
-        "[5] Compare FCFS vs SJF vs RR",
-        "[6] CPU Scheduling - Priority Demo",
-        "[7] Custom CPU Scheduling",
-        "[8] Memory Management",
-        "[9] Paging & Address Translation",
-        "[10] Page Replacement",
-        "[11] Virtual Memory",
-        "[12] TLB Management",
-        "[13] Effective Access Time",
+        "[1] FCFS Scheduling",
+        "[2] SJF Scheduling",
+        "[3] Round Robin Scheduling",
+        "[4] Priority Scheduling",
+        "[5] Compare All Algorithms",
+        "[6] Custom CPU Scheduling",
+        "[7] Memory Management",
+        "[8] Paging & Address Translation",
+        "[9] Page Replacement",
+        "[10] Virtual Memory",
+        "[11] TLB Management",
+        "[12] Effective Access Time",
+        "[13] Inode-Based File System",
         "[0] Exit",
     ]
 
@@ -78,6 +78,9 @@ def test_unified_main_menu_options():
     assert "CPU SCHEDULING" in output
 
     assert "MEMORY MANAGEMENT" in output
+    assert "FILE SYSTEM" in output
+    assert "[3] Compare FCFS vs SJF" not in output
+    assert "[5] Compare FCFS vs SJF vs RR" not in output
 
     for option in expected_options:
 
@@ -94,7 +97,7 @@ def test_unified_main_menu_options():
     "option,commands,expected",
     [
         (
-            "9",
+            "8",
             [
                 "8", "4", "128",
                 "1", "2", "3",
@@ -108,7 +111,7 @@ def test_unified_main_menu_options():
             ],
         ),
         (
-            "10",
+            "9",
             [
                 "7 0 1 2 0 3 0 4 2 3 0 3 2",
                 "3",
@@ -123,7 +126,7 @@ def test_unified_main_menu_options():
             ],
         ),
         (
-            "11",
+            "10",
             [
                 "8", "3", "128",
                 "915 10 130 275 15 400 20",
@@ -138,7 +141,7 @@ def test_unified_main_menu_options():
             ],
         ),
         (
-            "12",
+            "11",
             [
                 "8", "3", "128",
                 "0 128 10 256 20",
@@ -154,7 +157,7 @@ def test_unified_main_menu_options():
             ],
         ),
         (
-            "13",
+            "12",
             [
                 "1",
                 "80", "0",
@@ -191,7 +194,7 @@ def test_main_menu_routes_to_laboratory(
 
     # Main menu must be displayed again.
     assert output.count(
-        "[13] Effective Access Time"
+        "[12] Effective Access Time"
     ) == 2
 
 
@@ -203,27 +206,27 @@ def test_navigation_between_all_new_laboratories():
 
     output = run_esinos([
         # Paging
-        "9",
+        "8",
         "8", "4", "128",
         "3",
         "0",
 
         # Page Replacement
-        "10",
+        "9",
         "0 1 0",
         "2",
         "1",
         "0",
 
         # Virtual Memory
-        "11",
+        "10",
         "8", "3", "128",
         "0 128 10",
         "1",
         "0",
 
         # TLB
-        "12",
+        "11",
         "8", "3", "128",
         "0 128 10",
         "1", "2",
@@ -231,7 +234,7 @@ def test_navigation_between_all_new_laboratories():
         "0",
 
         # EAT
-        "13",
+        "12",
         "1", "80", "0",
         "0",
 
@@ -259,7 +262,7 @@ def test_navigation_between_all_new_laboratories():
     ) == 5
 
     assert output.count(
-        "[13] Effective Access Time"
+        "[12] Effective Access Time"
     ) == 6
 
     assert "Exiting ESINOS." in output
@@ -296,7 +299,7 @@ def test_main_menu_handles_eof():
 def test_laboratory_handles_eof():
 
     output = run_esinos([
-        "13",
+        "12",
         "1",
         "80",
     ])
@@ -321,13 +324,13 @@ def test_existing_fcfs_command_line_demo():
 
     assert "FCFS" in output
 
-    assert "[13] Effective Access Time" not in output
+    assert "[12] Effective Access Time" not in output
 
 
 def test_existing_contiguous_memory_menu():
 
     output = run_esinos([
-        "8",
+        "7",
         "100",
         "3",
         "0",

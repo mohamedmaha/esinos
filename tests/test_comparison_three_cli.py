@@ -45,7 +45,8 @@ def test_interactive_comparison_default_quantum():
     result = run_esinos(user_input="5\n\n0\n")
 
     assert result.returncode == 0
-    assert "[5] Compare FCFS vs SJF vs RR" in result.stdout
+    assert "[5] Compare All Algorithms" in result.stdout
+    assert "ESINOS - FOUR-WAY SCHEDULING COMPARISON" in result.stdout
     assert "RR(q=2)" in result.stdout
     assert "Exiting ESINOS." in result.stdout
 
@@ -54,6 +55,7 @@ def test_interactive_comparison_custom_quantum():
     result = run_esinos(user_input="5\n3\n0\n")
 
     assert result.returncode == 0
+    assert "ESINOS - FOUR-WAY SCHEDULING COMPARISON" in result.stdout
     assert "RR(q=3)" in result.stdout
     assert "Exiting ESINOS." in result.stdout
 
@@ -65,7 +67,7 @@ def test_interactive_rejects_invalid_quantum():
 
     assert result.returncode == 0
     assert result.stdout.count("Invalid quantum") == 2
-    assert "FCFS VS SJF VS ROUND ROBIN" not in result.stdout
+    assert "ESINOS - FOUR-WAY SCHEDULING COMPARISON" not in result.stdout
     assert "Exiting ESINOS." in result.stdout
 
 
@@ -96,13 +98,13 @@ def test_cli_rejects_invalid_quantum_usage():
 
 def test_previous_features_still_work():
     result = run_esinos(
-        user_input="1\n2\n3\n4\n2\n0\n"
+        user_input="1\n2\n3\n2\n5\n2\n0\n"
     )
 
     assert result.returncode == 0
     assert "CPU SCHEDULING | FCFS" in result.stdout
     assert "CPU SCHEDULING | SJF" in result.stdout
-    assert "FCFS VS SJF COMPARISON" in result.stdout
+    assert "ESINOS - FOUR-WAY SCHEDULING COMPARISON" in result.stdout
     assert "CPU SCHEDULING | RR" in result.stdout
     assert "Exiting ESINOS." in result.stdout
 

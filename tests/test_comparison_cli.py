@@ -29,21 +29,21 @@ def test_direct_comparison():
 
 
 def test_interactive_comparison():
-    result = run_esinos(user_input="3\n0\n")
+    result = run_esinos(user_input="5\n\n0\n")
 
     assert result.returncode == 0
-    assert "[3] Compare FCFS vs SJF" in result.stdout
-    assert "FCFS VS SJF COMPARISON" in result.stdout
+    assert "[5] Compare All Algorithms" in result.stdout
+    assert "ESINOS - FOUR-WAY SCHEDULING COMPARISON" in result.stdout
     assert "Exiting ESINOS." in result.stdout
 
 
 def test_all_three_menu_options():
-    result = run_esinos(user_input="1\n2\n3\n0\n")
+    result = run_esinos(user_input="1\n2\n5\n2\n0\n")
 
     assert result.returncode == 0
     assert "CPU SCHEDULING | FCFS" in result.stdout
     assert "CPU SCHEDULING | SJF" in result.stdout
-    assert "FCFS VS SJF COMPARISON" in result.stdout
+    assert "ESINOS - FOUR-WAY SCHEDULING COMPARISON" in result.stdout
 
 
 def test_help_includes_comparison_option():

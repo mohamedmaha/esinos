@@ -1,0 +1,249 @@
+
+from pathlib import Path
+
+from esinos.filesystem.filesystem import FileSystem
+from esinos.filesystem.consistency import check_filesystem
+from esinos.filesystem.persistence import replace_image
+from esinos.filesystem.superblock import (
+    Superblock,
+    SUPERBLOCK_SIZE,
+    DISK_SIZE,
+)
+
+from esinos.ui.filesystem_report import (
+    render_file_listing,
+    render_inode_table,
+    render_block_bitmap,
+    render_disk_map,
+    render_filesystem_statistics,
+    render_consistency_report,
+)
+
+
+DEFAULT_DISK_PATH = Path("esinos.disk")
+MENU_WIDTH = 64
+
+
+def _show_menu(path: Path, output_fn) -> None:
+    """Display the file system laboratory menu."""
+
+    output_fn("\n" + "=" * MENU_WIDTH)
+    output_fn("ESINOS | INODE-BASED FILE SYSTEM LABORATORY")
+    output_fn("=" * MENU_WIDTH)
+    output_fn(f"Disk: {path}")
+
+    output_fn("\nFILE OPERATIONS")
+    output_fn("[1] Create File")
+    output_fn("[2] Read File")
+    output_fn("[3] Write File")
+    output_fn("[4] Delete File")
+    output_fn("[5] List Files")
+
+    output_fn("\nDISK INSPECTION")
+    output_fn("[6] Show Inode Table")
+    output_fn("[7] Show Block Bitmap")
+    output_fn("[8] Show Disk Map")
+    output_fn("[9] Disk Statistics")
+    output_fn("[10] Check File System Consistency")
+
+    output_fn("\nDISK ADMINISTRATION")
+    output_fn("[11] Format Virtual Disk")
+    output_fn("[0] Back to Main Menu")
+    output_fn("=" * MENU_WIDTH)
+
+
+def _initialize_disk(path: Path, output_fn) -> None:
+    """Open an existing disk or create a missing one."""
+
+    try:
+        try:
+            FileSystem.open(path)
+
+        except FileNotFoundError:
+            FileSystem.create(path)
+            output_fn("New virtual disk created.")
+
+        else:
+            output_fn("Existing virtual disk opened.")
+
+    except (OSError, ValueError) as error:
+        output_fn(f"Disk initialization error: {error}")
+        output_fn("Use option 10 to diagnose the disk.")
+
+
+def _show_inode(inode, output_fn) -> None:
+    """Display metadata after a successful operation."""
+
+    output_fn(f"Inode: {inode.inode_number}")
+    output_fn(f"File Size: {inode.size} B")
+    output_fn(f"Blocks: {inode.blocks}")
+    output_fn(f"Allocated Space: {inode.allocated_space} B")
+
+
+def _create_file(fs, input_fn, output_fn) -> None:
+    name = input_fn("Filename: ")
+    content = input_fn("File content: ").encode("utf-8")
+
+    inode = fs.create_file(name, content)
+
+    output_fn("File created successfully.")
+    _show_inode(inode, output_fn)
+
+
+def _read_file(fs, input_fn, output_fn) -> None:
+    name = input_fn("Filename: ")
+
+    content = fs.read_file(name)
+
+    output_fn(f"File Size: {len(content)} B")
+
+    if not content:
+        output_fn("File is empty.")
+        return
+
+    try:
+        text = content.decode("utf-8")
+
+    except UnicodeDecodeError:
+        output_fn("Binary content (hexadecimal):")
+        output_fn(content.hex(" "))
+
+    else:
+        # repr() safely displays control characters.
+        output_fn("File content (UTF-8):")
+        output_fn(repr(text))
+
+
+def _write_file(fs, input_fn, output_fn) -> None:
+    name = input_fn("Filename: ")
+    content = input_fn("New file content: ").encode("utf-8")
+
+    inode = fs.write_file(name, content)
+
+    output_fn("File updated successfully.")
+    _show_inode(inode, output_fn)
+
+
+def _delete_file(fs, input_fn, output_fn) -> None:
+    name = input_fn("Filename: ")
+
+    # Validate that the file exists before confirmation.
+    fs.get_inode(name)
+
+    confirmation = input_fn(
+        f"Delete {name!r}? [y/N]: "
+    ).strip().lower()
+
+    if confirmation != "y":
+        output_fn("Deletion cancelled.")
+        return
+
+    inode = fs.delete_file(name)
+
+    output_fn("File deleted successfully.")
+    output_fn(f"Released Inode: {inode.inode_number}")
+    output_fn(f"Released Blocks: {inode.blocks}")
+    output_fn(f"Recovered Space: {inode.allocated_space} B")
+
+
+def _format_disk(fs, input_fn, output_fn) -> None:
+    """Reset a valid disk after explicit confirmation."""
+
+    # Verify the current image before requesting confirmation.
+    fs.get_statistics()
+
+    output_fn("WARNING: All files on this virtual disk will be deleted.")
+
+    confirmation = input_fn(
+        "Type FORMAT to confirm: "
+    )
+
+    if confirmation != "FORMAT":
+        output_fn("Formatting cancelled.")
+        return
+
+    # Prepare a canonical, empty ESINOS image.
+    image = (
+        Superblock().to_bytes()
+        + bytes(DISK_SIZE - SUPERBLOCK_SIZE)
+    )
+
+    # Revalidate the disk before replacing it.
+    fs.get_statistics()
+
+    # Use the atomic persistence layer.
+    replace_image(fs.path, image)
+
+    output_fn("Virtual disk formatted successfully.")
+
+
+def run_filesystem_menu(
+    *,
+    disk_path: str | Path = DEFAULT_DISK_PATH,
+    input_fn=input,
+    output_fn=print,
+) -> None:
+    """Run the interactive ESINOS file system laboratory."""
+
+    path = Path(disk_path).absolute()
+
+    operations = {
+        "1": _create_file,
+        "2": _read_file,
+        "3": _write_file,
+        "4": _delete_file,
+        "11": _format_disk,
+    }
+
+    reports = {
+        "5": render_file_listing,
+        "6": render_inode_table,
+        "7": render_block_bitmap,
+        "8": render_disk_map,
+        "9": render_filesystem_statistics,
+    }
+
+    try:
+        _initialize_disk(path, output_fn)
+
+        while True:
+            _show_menu(path, output_fn)
+
+            choice = input_fn(
+                "Select an option: "
+            ).strip()
+
+            if choice == "0":
+                output_fn("Returning to main menu.")
+                return
+
+            try:
+                # Independent diagnostic: works even when
+                # normal file system opening is impossible.
+                if choice == "10":
+                    report = check_filesystem(path)
+                    output_fn(render_consistency_report(report))
+
+                elif choice in operations:
+                    fs = FileSystem.open(path)
+
+                    operations[choice](
+                        fs,
+                        input_fn,
+                        output_fn,
+                    )
+
+                elif choice in reports:
+                    fs = FileSystem.open(path)
+                    output_fn(reports[choice](fs))
+
+                else:
+                    output_fn(
+                        "Invalid option. Please try again."
+                    )
+
+            except (OSError, ValueError, TypeError) as error:
+                output_fn(f"Error: {error}")
+
+    except (EOFError, KeyboardInterrupt):
+        output_fn("\nReturning to main menu.")

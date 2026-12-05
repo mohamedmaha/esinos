@@ -197,7 +197,7 @@ def test_main_menu_memory_integration():
     result = subprocess.run(
         [sys.executable, str(MAIN)],
         input=(
-            "8\n100\n"
+            "7\n100\n"
             "1\nP1\n30\n1\n"
             "3\n0\n0\n"
         ),

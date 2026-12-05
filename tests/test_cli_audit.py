@@ -11,7 +11,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 MAIN_SCRIPT = PROJECT_ROOT / "code" / "main.py"
 
-MAIN_MENU_MARKER = "[13] Effective Access Time"
+MAIN_MENU_MARKER = "[12] Effective Access Time"
 
 
 # ==================================================
@@ -64,13 +64,13 @@ def run_esinos(
     "commands",
     [
         [],
+        ["6"],
         ["7"],
-        ["8"],
-        ["9", "8"],
-        ["10", "0 1 2"],
-        ["11", "8", "3", "128"],
-        ["12", "8", "3", "128", "0 128"],
-        ["13", "1", "80"],
+        ["8", "8"],
+        ["9", "0 1 2"],
+        ["10", "8", "3", "128"],
+        ["11", "8", "3", "128", "0 128"],
+        ["12", "1", "80"],
     ],
     ids=[
         "main-menu",
@@ -103,14 +103,14 @@ def test_paging_sessions_are_isolated():
 
     process = run_esinos([
         # First session
-        "9",
+        "8",
         "8", "4", "128",
         "1", "2", "3",
         "4", "275",
         "0",
 
         # Second session
-        "9",
+        "8",
         "8", "4", "128",
         "4", "275",
         "3",
@@ -151,14 +151,14 @@ def test_contiguous_memory_sessions_are_isolated():
 
     process = run_esinos([
         # First session
-        "8",
+        "7",
         "100",
         "1", "P1", "20", "1",
         "3",
         "0",
 
         # Second session
-        "8",
+        "7",
         "100",
         "3",
         "0",
@@ -191,14 +191,14 @@ def test_page_replacement_sessions_are_isolated():
 
     process = run_esinos([
         # First session
-        "10",
+        "9",
         "0 1 0",
         "2",
         "1",
         "0",
 
         # Second session
-        "10",
+        "9",
         "0 1 0",
         "2",
         "1",
@@ -231,14 +231,14 @@ def test_virtual_memory_sessions_are_isolated():
 
     process = run_esinos([
         # First session
-        "11",
+        "10",
         "8", "3", "128",
         "0 128 10",
         "1",
         "0",
 
         # Second session
-        "11",
+        "10",
         "8", "3", "128",
         "0 128 10",
         "1",
@@ -274,7 +274,7 @@ def test_tlb_sessions_are_isolated():
 
     process = run_esinos([
         # First session
-        "12",
+        "11",
         "8", "3", "128",
         "0 128 10 256 20",
         "1", "2",
@@ -282,7 +282,7 @@ def test_tlb_sessions_are_isolated():
         "0",
 
         # Second session
-        "12",
+        "11",
         "8", "3", "128",
         "0 128 10 256 20",
         "1", "2",
@@ -318,7 +318,7 @@ def test_eat_sessions_restore_default_latencies():
 
     process = run_esinos([
         # First session
-        "13",
+        "12",
 
         # Change latency configuration
         "5",
@@ -329,7 +329,7 @@ def test_eat_sessions_restore_default_latencies():
         "0",
 
         # Second session
-        "13",
+        "12",
         "1", "80", "0",
         "0",
 
@@ -490,7 +490,7 @@ def test_repeated_navigation_stress():
             "99",
 
             # Open EAT laboratory
-            "13",
+            "12",
 
             # Theoretical EAT calculator
             "1",

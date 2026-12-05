@@ -20,7 +20,7 @@ def run_esinos(user_input):
 
 def test_custom_four_way_comparison():
     result = run_esinos(
-        "7\n3\n"
+        "6\n3\n"
         "0\n5\n3\n"
         "1\n3\n1\n"
         "2\n1\n2\n"
@@ -41,7 +41,7 @@ def test_custom_four_way_comparison():
 
 def test_custom_comparison_default_quantum():
     result = run_esinos(
-        "7\n1\n"
+        "6\n1\n"
         "0\n3\n1\n"
         "5\n\n0\n0\n"
     )
@@ -56,7 +56,7 @@ def test_custom_comparison_default_quantum():
 
 def test_custom_comparison_quantum_three():
     result = run_esinos(
-        "7\n2\n"
+        "6\n2\n"
         "0\n5\n3\n"
         "1\n3\n1\n"
         "5\n3\n0\n0\n"
@@ -69,7 +69,7 @@ def test_custom_comparison_quantum_three():
 
 def test_custom_comparison_retries_invalid_quantum():
     result = run_esinos(
-        "7\n1\n"
+        "6\n1\n"
         "0\n3\n1\n"
         "5\n0\nabc\n2\n"
         "0\n0\n"
@@ -86,7 +86,7 @@ def test_custom_comparison_retries_invalid_quantum():
 
 def test_comparison_reuses_existing_processes():
     result = run_esinos(
-        "7\n2\n"
+        "6\n2\n"
         "0\n5\n3\n"
         "1\n3\n1\n"
         "1\n5\n2\n4\n0\n0\n"
@@ -107,7 +107,7 @@ def test_comparison_reuses_existing_processes():
 
 def test_custom_comparison_uses_priorities():
     result = run_esinos(
-        "7\n3\n"
+        "6\n3\n"
         "0\n8\n3\n"
         "0\n4\n2\n"
         "0\n1\n1\n"
@@ -124,7 +124,7 @@ def test_custom_comparison_uses_priorities():
 
 def test_back_to_main_menu_preserves_old_demos():
     result = run_esinos(
-        "7\n1\n"
+        "6\n1\n"
         "0\n3\n1\n"
         "0\n1\n0\n"
     )
@@ -137,7 +137,7 @@ def test_back_to_main_menu_preserves_old_demos():
 
 def test_custom_comparison_eof_handling():
     result = run_esinos(
-        "7\n1\n"
+        "6\n1\n"
         "0\n3\n1\n"
         "5\n"
     )

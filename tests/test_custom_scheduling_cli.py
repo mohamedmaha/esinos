@@ -20,7 +20,7 @@ def run_esinos(user_input):
 
 def test_custom_fcfs():
     result = run_esinos(
-        "7\n2\n"
+        "6\n2\n"
         "0\n5\n2\n"
         "1\n3\n1\n"
         "1\n0\n0\n"
@@ -35,7 +35,7 @@ def test_custom_fcfs():
 
 def test_custom_sjf():
     result = run_esinos(
-        "7\n3\n"
+        "6\n3\n"
         "0\n5\n2\n"
         "1\n3\n1\n"
         "2\n1\n2\n"
@@ -49,7 +49,7 @@ def test_custom_sjf():
 
 def test_custom_rr_quantum_two():
     result = run_esinos(
-        "7\n2\n"
+        "6\n2\n"
         "0\n5\n2\n"
         "1\n3\n1\n"
         "3\n2\n0\n0\n"
@@ -63,7 +63,7 @@ def test_custom_rr_quantum_two():
 
 def test_custom_priority():
     result = run_esinos(
-        "7\n2\n"
+        "6\n2\n"
         "0\n5\n3\n"
         "0\n2\n1\n"
         "4\n0\n0\n"
@@ -77,7 +77,7 @@ def test_custom_priority():
 
 def test_all_algorithms_same_custom_session():
     result = run_esinos(
-        "7\n2\n"
+        "6\n2\n"
         "0\n5\n3\n"
         "1\n3\n1\n"
         "1\n2\n3\n2\n4\n0\n0\n"
@@ -97,7 +97,7 @@ def test_all_algorithms_same_custom_session():
 
 def test_custom_input_retries_invalid_values():
     result = run_esinos(
-        "7\n"
+        "6\n"
         "0\nabc\n1\n"
         "-1\n0\n"
         "0\n2\n"
@@ -114,7 +114,7 @@ def test_custom_input_retries_invalid_values():
 
 def test_custom_rr_invalid_quantum_retries():
     result = run_esinos(
-        "7\n1\n"
+        "6\n1\n"
         "0\n3\n1\n"
         "3\n0\nabc\n\n"
         "0\n0\n"
@@ -129,7 +129,7 @@ def test_custom_rr_invalid_quantum_retries():
 
 def test_custom_eof_is_handled_gracefully():
     result = run_esinos(
-        "7\n1\n0\n"
+        "6\n1\n0\n"
     )
 
     assert result.returncode == 0

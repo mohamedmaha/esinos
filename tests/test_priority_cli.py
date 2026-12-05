@@ -44,17 +44,17 @@ def test_direct_priority_metrics():
 
 
 def test_interactive_priority_demo():
-    result = run_esinos(user_input="6\n0\n")
+    result = run_esinos(user_input="4\n0\n")
 
     assert result.returncode == 0
-    assert "[6] CPU Scheduling - Priority Demo" in result.stdout
+    assert "[4] Priority Scheduling" in result.stdout
     assert "CPU SCHEDULING | PRIORITY" in result.stdout
     assert "Exiting ESINOS." in result.stdout
 
 
 def test_all_scheduling_menu_options():
     result = run_esinos(
-        user_input="1\n2\n3\n4\n2\n5\n2\n6\n0\n"
+        user_input="1\n2\n3\n2\n4\n5\n2\n0\n"
     )
 
     assert result.returncode == 0
@@ -62,8 +62,7 @@ def test_all_scheduling_menu_options():
     assert "CPU SCHEDULING | SJF" in result.stdout
     assert "CPU SCHEDULING | RR" in result.stdout
     assert "CPU SCHEDULING | PRIORITY" in result.stdout
-    assert "FCFS VS SJF COMPARISON" in result.stdout
-    assert "FCFS VS SJF VS ROUND ROBIN" in result.stdout
+    assert "ESINOS - FOUR-WAY SCHEDULING COMPARISON" in result.stdout
     assert "Exiting ESINOS." in result.stdout
 
 
@@ -102,7 +101,7 @@ def test_priority_rejects_quantum_argument():
 
 def test_invalid_menu_choice_then_priority():
     result = run_esinos(
-        user_input="99\n6\n0\n"
+        user_input="99\n4\n0\n"
     )
 
     assert result.returncode == 0

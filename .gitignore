@@ -4,3 +4,6 @@ __pycache__/
 *.py[cod]
 *.log
 .vscode/
+# ESINOS virtual disk
+esinos.disk
+.esinos.disk.*.tmp

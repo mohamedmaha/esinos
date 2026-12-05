@@ -166,7 +166,7 @@ def _read_tlb_capacity(
     )
 
 
-def _read_configuration(
+def read_tlb_configuration(
     *,
     input_fn,
     output_fn,
@@ -252,7 +252,7 @@ def run_tlb_menu(
             addresses,
             ram_strategy,
             tlb_capacity,
-        ) = _read_configuration(
+        ) = read_tlb_configuration(
             input_fn=input_fn,
             output_fn=output_fn,
         )
@@ -398,7 +398,7 @@ def run_tlb_menu(
                     addresses,
                     ram_strategy,
                     tlb_capacity,
-                ) = _read_configuration(
+                ) = read_tlb_configuration(
                     input_fn=input_fn,
                     output_fn=output_fn,
                 )

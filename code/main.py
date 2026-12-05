@@ -19,6 +19,7 @@ from esinos.ui.replacement_menu import run_replacement_menu
 from esinos.ui.virtual_memory_menu import run_virtual_memory_menu
 from esinos.ui.tlb_menu import run_tlb_menu
 from esinos.ui.eat_menu import run_eat_menu
+from esinos.ui.filesystem_menu import run_filesystem_menu
 
 
 # ==================================================
@@ -253,213 +254,173 @@ def run_priority_demo() -> None:
 # UNIFIED ESINOS MAIN MENU
 # ==================================================
 
+def run_four_way_comparison_demo(
+    quantum: int = 2,
+) -> None:
+    """Compare all four CPU scheduling algorithms."""
+
+    from esinos.ui.comparison_four import (
+        render_four_way_comparison,
+    )
+
+    processes = [
+        Process("P1", 0, 6, priority=3),
+        Process("P2", 1, 2, priority=2),
+        Process("P3", 2, 4, priority=1),
+        Process("P4", 4, 1, priority=4),
+    ]
+
+    fcfs_results, fcfs_gantt = schedule_fcfs(processes)
+    sjf_results, sjf_gantt = schedule_sjf(processes)
+    rr_results, rr_gantt = schedule_rr(processes, quantum)
+    priority_results, priority_gantt = schedule_priority(processes)
+
+    fcfs_summary = SchedulingSummary(
+        results=tuple(fcfs_results),
+        gantt=tuple(fcfs_gantt),
+    )
+
+    sjf_summary = SchedulingSummary(
+        results=tuple(sjf_results),
+        gantt=tuple(sjf_gantt),
+    )
+
+    rr_summary = SchedulingSummary(
+        results=tuple(rr_results),
+        gantt=tuple(rr_gantt),
+    )
+
+    priority_summary = SchedulingSummary(
+        results=tuple(priority_results),
+        gantt=tuple(priority_gantt),
+    )
+
+    report = render_four_way_comparison(
+        fcfs_summary,
+        sjf_summary,
+        rr_summary,
+        priority_summary,
+        quantum,
+    )
+
+    print()
+    print(report)
+    print()
+
+
 def run_menu() -> int:
     """Display the interactive ESINOS main menu."""
 
     while True:
-
         print()
         print("=" * 64)
         print("                         E S I N O S")
         print("          EDUCATIONAL OPERATING SYSTEM SIMULATOR")
-        print("                  ESINOS - OS Simulator")
+        print("                    ESINOS - OS Simulator")
         print("=" * 64)
 
-        print()
-        print("MAIN MENU")
+        print("\nMAIN MENU")
 
-        # CPU Scheduling
-        print()
-        print("CPU SCHEDULING")
-        print("-" * 64)
+        print("\nCPU SCHEDULING")
+        print("[1] FCFS Scheduling")
+        print("[2] SJF Scheduling")
+        print("[3] Round Robin Scheduling")
+        print("[4] Priority Scheduling")
+        print("[5] Compare All Algorithms")
+        print("[6] Custom CPU Scheduling")
 
-        print("[1] CPU Scheduling - FCFS Demo")
-        print("[2] CPU Scheduling - SJF Demo")
-        print("[3] Compare FCFS vs SJF")
-        print("[4] CPU Scheduling - Round Robin")
-        print("[5] Compare FCFS vs SJF vs RR")
-        print("[6] CPU Scheduling - Priority Demo")
-        print("[7] Custom CPU Scheduling")
+        print("\nMEMORY MANAGEMENT")
+        print("[7] Memory Management")
+        print("[8] Paging & Address Translation")
+        print("[9] Page Replacement")
+        print("[10] Virtual Memory")
+        print("[11] TLB Management")
+        print("[12] Effective Access Time")
 
-        # Memory Management
-        print()
-        print("MEMORY MANAGEMENT")
-        print("-" * 64)
+        print("\nFILE SYSTEM")
+        print("[13] Inode-Based File System")
 
-        print("[8] Memory Management")
-        print("[9] Paging & Address Translation")
-        print("[10] Page Replacement")
-        print("[11] Virtual Memory")
-        print("[12] TLB Management")
-        print("[13] Effective Access Time")
-
-        # Exit
-        print()
-        print("-" * 64)
-        print("[0] Exit")
+        print("\n[0] Exit")
         print("=" * 64)
-        print()
 
         try:
-            choice = input(
-                "Select an option: "
-            ).strip()
+            choice = input("Select an option: ").strip()
+
+            if choice == "0":
+                print("Exiting ESINOS.")
+                return 0
+
+            elif choice == "1":
+                run_fcfs_demo()
+
+            elif choice == "2":
+                run_sjf_demo()
+
+            elif choice in ("3", "5"):
+                default = 3 if choice == "3" else 2
+
+                prompt = (
+                    "RR quantum [default 3]: "
+                    if choice == "3"
+                    else "Comparison RR quantum [default 2]: "
+                )
+
+                quantum_text = input(prompt).strip()
+
+                try:
+                    quantum = (
+                        int(quantum_text)
+                        if quantum_text
+                        else default
+                    )
+
+                    if quantum <= 0:
+                        raise ValueError
+
+                except ValueError:
+                    print(
+                        "Invalid quantum. Enter a positive integer."
+                    )
+                    continue
+
+                if choice == "3":
+                    run_rr_demo(quantum)
+                else:
+                    run_four_way_comparison_demo(quantum)
+
+            elif choice == "4":
+                run_priority_demo()
+
+            elif choice == "6":
+                run_custom_scheduling()
+
+            elif choice == "7":
+                run_memory_menu()
+
+            elif choice == "8":
+                run_paging_menu()
+
+            elif choice == "9":
+                run_replacement_menu()
+
+            elif choice == "10":
+                run_virtual_memory_menu()
+
+            elif choice == "11":
+                run_tlb_menu()
+
+            elif choice == "12":
+                run_eat_menu()
+
+            elif choice == "13":
+                run_filesystem_menu()
+
+            else:
+                print("Invalid option. Please try again.")
 
         except (EOFError, KeyboardInterrupt):
-
             print("\nExiting ESINOS.")
             return 0
-
-        # ==========================================
-        # CPU SCHEDULING
-        # ==========================================
-
-        if choice == "1":
-
-            run_fcfs_demo()
-
-        elif choice == "2":
-
-            run_sjf_demo()
-
-        elif choice == "3":
-
-            run_comparison_demo()
-
-        elif choice == "4":
-
-            try:
-
-                quantum_text = input(
-                    "RR quantum [default 3]: "
-                ).strip()
-
-            except (EOFError, KeyboardInterrupt):
-
-                print("\nExiting ESINOS.")
-                return 0
-
-            try:
-
-                quantum = (
-                    int(quantum_text)
-                    if quantum_text
-                    else 3
-                )
-
-            except ValueError:
-
-                print(
-                    "Invalid quantum. "
-                    "Enter a positive integer."
-                )
-
-                continue
-
-            if quantum <= 0:
-
-                print(
-                    "Invalid quantum. "
-                    "Enter a positive integer."
-                )
-
-                continue
-
-            run_rr_demo(quantum)
-
-        elif choice == "5":
-
-            try:
-
-                quantum_text = input(
-                    "Comparison RR quantum [default 2]: "
-                ).strip()
-
-            except (EOFError, KeyboardInterrupt):
-
-                print("\nExiting ESINOS.")
-                return 0
-
-            try:
-
-                quantum = (
-                    int(quantum_text)
-                    if quantum_text
-                    else 2
-                )
-
-            except ValueError:
-
-                print(
-                    "Invalid quantum. "
-                    "Enter a positive integer."
-                )
-
-                continue
-
-            if quantum <= 0:
-
-                print(
-                    "Invalid quantum. "
-                    "Enter a positive integer."
-                )
-
-                continue
-
-            run_three_way_comparison_demo(
-                quantum
-            )
-
-        elif choice == "6":
-
-            run_priority_demo()
-
-        elif choice == "7":
-
-            run_custom_scheduling()
-
-        # ==========================================
-        # MEMORY MANAGEMENT
-        # ==========================================
-
-        elif choice == "8":
-
-            run_memory_menu()
-
-        elif choice == "9":
-
-            run_paging_menu()
-
-        elif choice == "10":
-
-            run_replacement_menu()
-
-        elif choice == "11":
-
-            run_virtual_memory_menu()
-
-        elif choice == "12":
-
-            run_tlb_menu()
-
-        elif choice == "13":
-
-            run_eat_menu()
-
-        # ==========================================
-        # EXIT AND INVALID OPTIONS
-        # ==========================================
-
-        elif choice == "0":
-
-            print("Exiting ESINOS.")
-            return 0
-
-        else:
-
-            print(
-                "Invalid option. Please try again."
-            )
 
 
 # ==================================================

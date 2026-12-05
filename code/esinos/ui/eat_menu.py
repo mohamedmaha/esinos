@@ -20,7 +20,7 @@ from esinos.ui.eat_report import (
 )
 
 from esinos.ui.tlb_menu import (
-    _read_configuration as read_tlb_configuration,
+    read_tlb_configuration,
 )
 
 

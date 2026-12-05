@@ -6,7 +6,7 @@ from esinos.scheduling.process import Process
 MAX_CUSTOM_PROCESSES = 20
 
 
-def _read_integer(
+def read_integer(
     prompt: str,
     *,
     minimum: int,
@@ -57,7 +57,7 @@ def read_processes(
     output_fn("ESINOS - CUSTOM PROCESS INPUT")
 
     # Step 1: Read the number of processes
-    count = _read_integer(
+    count = read_integer(
         f"Number of processes (1-{MAX_CUSTOM_PROCESSES}): ",
         minimum=1,
         maximum=MAX_CUSTOM_PROCESSES,
@@ -73,21 +73,21 @@ def read_processes(
 
         output_fn(f"\n--- {pid} ---")
 
-        arrival_time = _read_integer(
+        arrival_time = read_integer(
             "Arrival time: ",
             minimum=0,
             input_fn=input_fn,
             output_fn=output_fn,
         )
 
-        burst_time = _read_integer(
+        burst_time = read_integer(
             "Burst time: ",
             minimum=1,
             input_fn=input_fn,
             output_fn=output_fn,
         )
 
-        priority = _read_integer(
+        priority = read_integer(
             "Priority [default 1]: ",
             minimum=1,
             default=1,

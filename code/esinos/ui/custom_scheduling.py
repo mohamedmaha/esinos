@@ -10,7 +10,7 @@ from esinos.scheduling.summary import SchedulingSummary
 from esinos.ui.report import render_scheduling_report
 from esinos.ui.process_input import (
     read_processes,
-    _read_integer,
+    read_integer,
 )
 
 
@@ -59,7 +59,7 @@ def run_custom_scheduling(
             # Option 5: Compare all four scheduling algorithms
             if choice == "5":
 
-                quantum = _read_integer(
+                quantum = read_integer(
                     "Comparison RR quantum [default 2]: ",
                     minimum=1,
                     default=2,
@@ -107,7 +107,7 @@ def run_custom_scheduling(
             elif choice == "3":
                 algorithm = "RR"
 
-                quantum = _read_integer(
+                quantum = read_integer(
                     "RR quantum [default 3]: ",
                     minimum=1,
                     default=3,
