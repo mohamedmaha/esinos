@@ -192,6 +192,8 @@ def run_filesystem_menu(
         build_visual_file_listing,
         build_visual_inode_table,
         build_visual_disk_map,
+        build_visual_block_bitmap,
+        build_visual_filesystem_statistics,
     )
 
     console = get_interactive_console(input_fn, output_fn)
@@ -285,7 +287,9 @@ def run_filesystem_menu(
                     visual_reports = {
                         "5": build_visual_file_listing,
                         "6": build_visual_inode_table,
+                        "7": build_visual_block_bitmap,
                         "8": build_visual_disk_map,
+                        "9": build_visual_filesystem_statistics,
                     }
 
                     if console is not None and choice in visual_reports:

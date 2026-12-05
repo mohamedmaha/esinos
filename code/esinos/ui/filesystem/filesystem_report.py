@@ -1928,3 +1928,587 @@ def build_visual_disk_map(fs, *, width=100):
         ),
         width=width,
     )
+
+
+
+from esinos.filesystem.storage.superblock import (
+    BITMAP_OFFSET,
+    BITMAP_SIZE,
+    BLOCK_SIZE,
+    DATA_BLOCK_COUNT,
+)
+
+from esinos.filesystem.analysis.statistics import (
+    FileSystemStatistics,
+)
+
+
+def bitmap_bytes(bitmap):
+    """Encode a bitmap snapshot using LSB-first ordering."""
+
+    bitmap = tuple(bitmap)
+
+    if len(bitmap) != DATA_BLOCK_COUNT:
+        raise ValueError("Invalid bitmap length.")
+
+    if any(type(bit) is not bool for bit in bitmap):
+        raise TypeError("Expected boolean allocation states.")
+
+    return bytes(
+        sum(
+            int(bitmap[start + bit]) << bit
+            for bit in range(8)
+        )
+        for start in range(0, len(bitmap), 8)
+    )
+
+
+# ==================================================
+# 3. COMPLETE ALLOCATION BITMAP
+# ==================================================
+
+def build_bitmap_matrix(bitmap, *, width=100):
+    """Display every data block in ascending block order."""
+
+    bitmap = tuple(bitmap)
+
+    # Validate the complete snapshot.
+
+    bitmap_bytes(bitmap)
+
+    per_row = 16 if width >= 64 else 8
+
+    table = Table.grid(
+        expand=True,
+        padding=(0, 1),
+        pad_edge=False,
+    )
+
+    table.add_column(
+        "Block range",
+        justify="center",
+        no_wrap=True,
+    )
+
+    table.add_column(
+        justify="center",
+        ratio=1,
+    )
+
+    for start in range(0, len(bitmap), per_row):
+
+        chunk = bitmap[start:start + per_row]
+
+        bits = Text(no_wrap=True)
+
+        for index, allocated in enumerate(chunk):
+
+            if index:
+                bits.append(" ")
+
+            bits.append(
+                "1" if allocated else "0",
+                style=(
+                    FS_DATA_COLOR if allocated else "muted"
+                ),
+            )
+
+        table.add_row(
+            Text(
+                f"B{start:03d}-B{start + len(chunk) - 1:03d}",
+                style="muted",
+            ),
+            bits,
+        )
+
+        # Separate groups visually.
+
+        if start + per_row < len(bitmap):
+            table.add_row(Text(""), Text(""))
+
+    legend = Text.assemble(
+        ("1 = ALLOCATED", FS_DATA_COLOR),
+        ("   |   ", "muted"),
+        ("0 = FREE", "muted"),
+    )
+
+    return Panel(
+        Group(
+            table,
+            Text(""),
+            legend,
+        ),
+        title=Text(
+            "128-BIT ALLOCATION MAP",
+            style="filesystem",
+        ),
+        title_align="left",
+        border_style="border",
+        box=box.ROUNDED,
+        padding=(1, 1),
+    )
+
+
+# ==================================================
+# 4. BINARY AND HEXADECIMAL INVENTORY
+# ==================================================
+
+def build_bitmap_encoding(bitmap, *, width=100):
+
+    bitmap = tuple(bitmap)
+
+    encoded = bitmap_bytes(bitmap)
+
+    wide = width >= 80
+
+    headers = (
+        ("Byte", "Disk Offset", "Blocks", "Bits b0 -> b7", "Hex")
+        if wide
+        else ("Byte", "Blocks", "Bits b0 -> b7", "Hex")
+    )
+
+    table = _fs_table(*headers)
+
+    for index, value in enumerate(encoded):
+
+        start = index * 8
+
+        bits = Text()
+
+        for bit in range(8):
+
+            if bit:
+                bits.append(" ")
+
+            allocated = bitmap[start + bit]
+
+            bits.append(
+                "1" if allocated else "0",
+                style=(
+                    FS_DATA_COLOR if allocated else "muted"
+                ),
+            )
+
+        row = [Text(str(index))]
+
+        if wide:
+            row.append(
+                Text(str(BITMAP_OFFSET + index))
+            )
+
+        row.extend([
+            Text(f"{start:03d}-{start + 7:03d}"),
+            bits,
+            Text(f"0x{value:02X}", style="filesystem"),
+        ])
+
+        table.add_row(*row)
+
+    hexadecimal = " ".join(
+        f"{value:02X}"
+        for value in encoded
+    )
+
+    return Group(
+        table,
+        Text(""),
+        Text(
+            f"Bitmap region: [{BITMAP_OFFSET}, "
+            f"{BITMAP_OFFSET + BITMAP_SIZE})",
+            style="muted",
+        ),
+        Text(
+            "Bits are displayed in ascending block order (LSB-first).",
+            style="muted",
+        ),
+        Text(""),
+        Text(
+            "HEX SNAPSHOT",
+            style="filesystem",
+        ),
+        Text(
+            hexadecimal,
+            overflow="fold",
+        ),
+        Text(
+            "Hexadecimal bytes reconstructed from the bitmap snapshot.",
+            style="muted",
+        ),
+    )
+
+
+# ==================================================
+# 5. COMPLETE BLOCK BITMAP DASHBOARD
+# ==================================================
+
+def build_visual_block_bitmap(fs, *, width=100):
+
+    _validate_filesystem(fs)
+
+    width = min(width, 112)
+
+    bitmap = fs.get_block_bitmap()
+    stats = fs.get_statistics()
+
+    return Constrain(
+        Group(
+            _fs_header(
+                "Block Allocation Monitor",
+                f"{DATA_BLOCK_COUNT} data blocks / "
+                f"{BITMAP_SIZE} bitmap bytes / LSB-first",
+                "Bitmap",
+            ),
+            Text(""),
+            metric_strip(
+                [
+                    ("Total Blocks", stats.total_blocks),
+                    ("Allocated Blocks", stats.used_blocks),
+                    ("Free Blocks", stats.free_blocks),
+                    (
+                        "Utilization",
+                        f"{stats.block_utilization:.2f}%",
+                    ),
+                ],
+                width=width,
+                accent="filesystem",
+            ),
+            Text(""),
+            section_title(
+                "01 / ALLOCATION BITMAP",
+                style="filesystem",
+            ),
+            build_bitmap_matrix(
+                bitmap,
+                width=width,
+            ),
+            Text(""),
+            section_title(
+                "02 / BINARY ENCODING",
+                style="filesystem",
+            ),
+            build_bitmap_encoding(
+                bitmap,
+                width=width,
+            ),
+            Text(""),
+            section_title(
+                "03 / STORAGE OCCUPANCY",
+                style="filesystem",
+            ),
+            build_storage_overview(
+                stats,
+                width=width,
+            ),
+            Text(""),
+            status_message(
+                "Bitmap inspection completed.",
+                level="success",
+            ),
+        ),
+        width=width,
+    )
+
+
+# ==================================================
+# 6. DISK CAPACITY BREAKDOWN
+# ==================================================
+
+def storage_capacity_components(stats):
+
+    if not isinstance(stats, FileSystemStatistics):
+        raise TypeError("Invalid file system statistics.")
+
+    return (
+        ("Metadata", stats.metadata_size, "#94A3B8"),
+        ("Useful Data", stats.useful_data, "#60A5FA"),
+        (
+            "Internal Fragmentation",
+            stats.internal_fragmentation,
+            FS_FRAGMENTATION_COLOR,
+        ),
+        ("Free Data Space", stats.free_space, FS_DATA_COLOR),
+    )
+
+
+def build_disk_capacity_breakdown(stats, *, width=100):
+
+    components = storage_capacity_components(stats)
+
+    total = stats.disk_size
+
+    bar_width = min(80, width - 4)
+
+    bar = Text(no_wrap=True)
+
+    table = _fs_table(
+        "Component",
+        "Size",
+        "Disk Share",
+    )
+
+    cumulative = 0
+    previous = 0
+
+    for label, size, color in components:
+
+        cumulative += size
+
+        position = (
+            2 * cumulative * bar_width + total
+        ) // (2 * total)
+
+        bar.append(
+            "█" * (position - previous),
+            style=color,
+        )
+
+        previous = position
+
+        table.add_row(
+            Text("■ " + label, style=color),
+            Text(_fs_bytes(size)),
+            Text(f"{size / total:.2%}"),
+        )
+
+    table.add_row(
+        Text("TOTAL", style="filesystem"),
+        Text(_fs_bytes(total)),
+        Text("100.00%"),
+    )
+
+    return Group(
+        bar,
+        Text(""),
+        table,
+        Text(
+            "Scale: entire disk image, including metadata.",
+            style="muted",
+        ),
+        Text(
+            "Small regions may be below chart resolution.",
+            style="muted",
+        ),
+    )
+
+
+# ==================================================
+# 7. RESOURCE UTILIZATION
+# ==================================================
+
+def build_resource_utilization(stats, *, width=100):
+
+    bar_width = min(64, width - 12)
+
+    indicators = (
+        (
+            "Inode utilization",
+            stats.used_inodes,
+            stats.total_inodes,
+            stats.inode_utilization,
+        ),
+        (
+            "Block utilization",
+            stats.used_blocks,
+            stats.total_blocks,
+            stats.block_utilization,
+        ),
+        (
+            "Useful data utilization",
+            stats.useful_data,
+            stats.data_capacity,
+            stats.data_utilization,
+        ),
+        (
+            "Storage efficiency",
+            stats.useful_data,
+            stats.allocated_space,
+            stats.storage_efficiency,
+        ),
+    )
+
+    elements = []
+
+    for label, used, total, percentage in indicators:
+
+        if elements:
+            elements.append(Text(""))
+
+        elements.append(
+            Text(
+                f"{label}: {percentage:.2f}%",
+                style="filesystem",
+            )
+        )
+
+        if total == 0:
+
+            elements.append(
+                Text(
+                    "No allocated data space.",
+                    style="muted",
+                )
+            )
+
+        else:
+
+            elements.append(
+                ratio_bar(
+                    used,
+                    total,
+                    width=bar_width,
+                    style="filesystem",
+                )
+            )
+
+    return Group(*elements)
+
+
+# ==================================================
+# 8. CAPACITY STATUS
+# ==================================================
+
+def build_capacity_status(stats):
+
+    table = _fs_table(
+        "Resource",
+        "Available",
+        "Status",
+    )
+
+    for label, available, full in (
+        (
+            "Inode Table",
+            str(stats.free_inodes),
+            stats.inode_table_full,
+        ),
+        (
+            "Data Area",
+            _fs_bytes(stats.free_space),
+            stats.data_area_full,
+        ),
+    ):
+
+        table.add_row(
+            Text(label),
+            Text(available),
+            Text(
+                "FULL" if full else "AVAILABLE",
+                style="warning" if full else "success",
+            ),
+        )
+
+    elements = [table]
+
+    if stats.inode_table_full:
+
+        elements.append(
+            Text(
+                "No additional files can be created: "
+                "all inode slots are occupied.",
+                style="warning",
+            )
+        )
+
+    if stats.data_area_full:
+
+        elements.append(
+            Text(
+                "No additional data blocks are available.",
+                style="warning",
+            )
+        )
+
+    return Group(*elements)
+
+
+# ==================================================
+# 9. COMPLETE STORAGE ANALYTICS
+# ==================================================
+
+def build_visual_filesystem_statistics(fs, *, width=100):
+
+    _validate_filesystem(fs)
+
+    width = min(width, 112)
+
+    stats = fs.get_statistics()
+
+    configuration = metric_strip(
+        [
+            ("Disk Image", _fs_bytes(stats.disk_size)),
+            ("Metadata", _fs_bytes(stats.metadata_size)),
+            ("Data Capacity", _fs_bytes(stats.data_capacity)),
+            ("Block Size", _fs_bytes(stats.block_size)),
+        ],
+        width=width,
+        accent="filesystem",
+    )
+
+    return Constrain(
+        Group(
+            _fs_header(
+                "Storage Analytics",
+                "Capacity / Utilization / Internal fragmentation",
+                "Statistics",
+            ),
+            Text(""),
+            configuration,
+            Text(""),
+            section_title(
+                "01 / DISK CAPACITY BREAKDOWN",
+                style="filesystem",
+            ),
+            build_disk_capacity_breakdown(
+                stats,
+                width=width,
+            ),
+            Text(""),
+            section_title(
+                "02 / RESOURCE UTILIZATION",
+                style="filesystem",
+            ),
+            build_resource_utilization(
+                stats,
+                width=width,
+            ),
+            Text(""),
+            section_title(
+                "03 / ALLOCATED SPACE EFFICIENCY",
+                style="filesystem",
+            ),
+            build_storage_efficiency(
+                stats,
+                width=width,
+            ),
+            Text(""),
+            section_title(
+                "04 / CAPACITY STATUS",
+                style="filesystem",
+            ),
+            build_capacity_status(stats),
+            Text(""),
+            section_title(
+                "05 / STORAGE MODEL",
+                style="filesystem",
+            ),
+            Text(
+                "Allocated space = used blocks * block size\n"
+                "Internal fragmentation = allocated space - useful data\n"
+                "Storage efficiency = useful data / allocated space\n"
+                "Data utilization = useful data / total data capacity",
+                style="muted",
+            ),
+            Text(""),
+            Text(
+                "Data blocks may be noncontiguous. "
+                "A continuous free region is not required.",
+                style="muted",
+            ),
+            Text(""),
+            status_message(
+                "Storage analysis completed.",
+                level="success",
+            ),
+        ),
+        width=width,
+    )
