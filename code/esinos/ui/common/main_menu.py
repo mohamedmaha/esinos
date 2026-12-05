@@ -1,18 +1,50 @@
-"""Adaptive ESINOS home screen."""
+
+"""Adaptive ESINOS home screen and main navigation.
+
+This module builds the main terminal dashboard containing
+the CPU scheduling, memory management, and file system laboratories.
+
+The dashboard adapts to the available terminal width while
+preserving a consistent visual identity and operation numbering.
+
+Unsupported terminals use the application's plain-text menu.
+"""
+
+from collections.abc import Sequence
+from typing import Any
 
 from rich import box
 from rich.console import Group
+from rich.constrain import Constrain
 from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 
 from esinos.ui.common.console import create_console
-from esinos.ui.common.navigation import breadcrumb
 from esinos.ui.common.layout import (
+    FOUR_COLUMN_WIDTH,
+    MAX_LAYOUT_WIDTH,
     screen_header,
     supports_visuals,
 )
+from esinos.ui.common.navigation import breadcrumb
 
+
+# ============================================================
+# MENU CONFIGURATION
+# ============================================================
+
+
+MINIMUM_MENU_WIDTH = 48
+
+# Each section contains:
+#     Section title, semantic style, and operation entries.
+#
+# Each operation contains:
+#     Menu number, display label, and short description.
+#
+# Operation numbers must remain consistent with the application
+# dispatch logic.
 
 MENU_SECTIONS = (
     (
@@ -49,15 +81,27 @@ MENU_SECTIONS = (
 )
 
 
-def supports_rich_menu(**kwargs):
-    """Preserve the existing visual capability interface."""
+# ============================================================
+# TERMINAL CAPABILITY DETECTION
+# ============================================================
 
+
+def supports_rich_menu(**kwargs: Any) -> bool:
+    """Check whether the visual main menu can be displayed.
+
+    Delegate terminal capability detection to the shared layout
+    module while preserving the existing public interface.
+    """
     return supports_visuals(**kwargs)
 
 
-def build_header(width):
-    """Build the branded ESINOS header."""
+# ============================================================
+# BRANDED HEADER
+# ============================================================
 
+
+def build_header(width: int) -> Panel:
+    """Build the branded ESINOS application header."""
     return screen_header(
         "OPERATING SYSTEM SIMULATOR",
         "Explore. Simulate. Understand.",
@@ -66,14 +110,30 @@ def build_header(width):
     )
 
 
-def build_section(title, style, entries, width):
-    """Build a clean and compact laboratory panel."""
+# ============================================================
+# LABORATORY SECTION
+# ============================================================
 
-    from rich import box
-    from rich.panel import Panel
-    from rich.table import Table
-    from rich.text import Text
 
+def build_section(
+    title: str,
+    style: str,
+    entries: Sequence[tuple[int, str, str]],
+    width: int,
+) -> Panel:
+    """Build a navigation panel for one simulation laboratory.
+
+    Args:
+        title: Numbered laboratory section title.
+        style: Semantic Rich style for the laboratory.
+        entries: Sequence of operation numbers, labels,
+            and descriptions.
+        width: Available layout width. Retained for compatibility;
+            Rich determines the actual panel width during rendering.
+
+    The compact navigation layout displays operation numbers
+    and labels. Descriptions remain available in the configuration.
+    """
     table = Table.grid(
         expand=True,
         padding=(0, 1),
@@ -91,13 +151,13 @@ def build_section(title, style, entries, width):
         justify="left",
     )
 
-    for number, label, description in entries:
-
+    for number, label, _description in entries:
         table.add_row(
             Text(f"[{number}]", style=style),
             Text(label),
         )
 
+    # Remove the numerical section prefix from the panel title.
     clean_title = title.split(" / ", 1)[-1]
 
     return Panel(
@@ -110,13 +170,13 @@ def build_section(title, style, entries, width):
     )
 
 
-def build_footer():
-    """Build the navigation control panel."""
+# ============================================================
+# NAVIGATION FOOTER
+# ============================================================
 
-    from rich import box
-    from rich.panel import Panel
-    from rich.text import Text
 
+def build_footer() -> Panel:
+    """Build the simulator exit navigation panel."""
     content = Text()
 
     content.append("[0]", style="brand")
@@ -132,22 +192,13 @@ def build_footer():
     )
 
 
-def build_main_menu(*, width=100):
-    """Build the responsive ESINOS home dashboard."""
+# ============================================================
+# APPLICATION STATUS AND OVERVIEW
+# ============================================================
 
-    from rich.console import Group
-    from rich.constrain import Constrain
-    from rich.table import Table
-    from rich.text import Text
 
-    from esinos.ui.common.navigation import breadcrumb
-
-    width = min(width, 112)
-
-    # ----------------------------------------------
-    # APPLICATION STATUS
-    # ----------------------------------------------
-
+def _build_status() -> Table:
+    """Build the application breadcrumb and readiness indicator."""
     status = Table.grid(
         expand=True,
         padding=0,
@@ -161,9 +212,15 @@ def build_main_menu(*, width=100):
         Text("READY", style="success"),
     )
 
-    # ----------------------------------------------
-    # LABORATORY OVERVIEW
-    # ----------------------------------------------
+    return status
+
+
+def _build_overview() -> Table:
+    """Build the laboratory overview and operation count."""
+    operation_count = sum(
+        len(entries)
+        for _, _, entries in MENU_SECTIONS
+    )
 
     overview = Table.grid(
         expand=True,
@@ -174,22 +231,25 @@ def build_main_menu(*, width=100):
     overview.add_column(justify="right")
 
     overview.add_row(
-        Text(
-            "SIMULATION LABORATORIES",
-            style="muted",
-        ),
-        Text(
-            "13 operations",
-            style="muted",
-        ),
+        Text("SIMULATION LABORATORIES", style="muted"),
+        Text(f"{operation_count} operations", style="muted"),
     )
 
-    # ----------------------------------------------
-    # RESPONSIVE NAVIGATION GRID
-    # ----------------------------------------------
+    return overview
 
-    if width >= 104:
 
+# ============================================================
+# RESPONSIVE NAVIGATION DASHBOARD
+# ============================================================
+
+
+def _build_dashboard(width: int) -> Table | Group:
+    """Build the laboratory navigation layout.
+
+    Wide terminals display a two-column dashboard.
+    Narrower terminals stack laboratory panels vertically.
+    """
+    if width >= FOUR_COLUMN_WIDTH:
         panel_width = (width - 2) // 2
 
         cpu = build_section(
@@ -216,54 +276,48 @@ def build_main_menu(*, width=100):
         dashboard.add_column(ratio=1)
         dashboard.add_column(ratio=1)
 
-        dashboard.add_row(
-            cpu,
-            memory,
-        )
+        dashboard.add_row(cpu, memory)
+        dashboard.add_row(Text(""), Text(""))
+        dashboard.add_row(filesystem, build_footer())
 
-        dashboard.add_row(
-            Text(""),
-            Text(""),
-        )
+        return dashboard
 
-        dashboard.add_row(
-            filesystem,
-            build_footer(),
-        )
+    # Stack sections vertically when horizontal space is limited.
+    return Group(
+        build_section(*MENU_SECTIONS[0], width=width),
+        Text(""),
+        build_section(*MENU_SECTIONS[1], width=width),
+        Text(""),
+        build_section(*MENU_SECTIONS[2], width=width),
+        Text(""),
+        build_footer(),
+    )
 
-    else:
 
-        dashboard = Group(
-            build_section(
-                *MENU_SECTIONS[0],
-                width=width,
-            ),
-            Text(""),
-            build_section(
-                *MENU_SECTIONS[1],
-                width=width,
-            ),
-            Text(""),
-            build_section(
-                *MENU_SECTIONS[2],
-                width=width,
-            ),
-            Text(""),
-            build_footer(),
-        )
+# ============================================================
+# COMPLETE HOME SCREEN
+# ============================================================
 
-    # ----------------------------------------------
-    # COMPLETE HOME SCREEN
-    # ----------------------------------------------
+
+def build_main_menu(*, width: int = 100) -> Constrain:
+    """Build the complete responsive ESINOS home dashboard.
+
+    The menu contains the application status, branded header,
+    laboratory overview, and navigation panels.
+
+    Rendering is constrained to the shared maximum layout width
+    to maintain readability on wide terminals.
+    """
+    width = min(width, MAX_LAYOUT_WIDTH)
 
     content = Group(
-        status,
+        _build_status(),
         Text(""),
         build_header(width),
         Text(""),
-        overview,
+        _build_overview(),
         Text(""),
-        dashboard,
+        _build_dashboard(width),
         Text(""),
     )
 
@@ -273,15 +327,24 @@ def build_main_menu(*, width=100):
     )
 
 
-def show_main_menu():
-    """Display the visual menu or preserve plain mode."""
+# ============================================================
+# INTERACTIVE MENU DISPLAY
+# ============================================================
 
+
+def show_main_menu() -> bool:
+    """Display the visual menu when terminal capabilities allow it.
+
+    Returns:
+        True if the Rich menu was displayed successfully.
+        False if the caller should use the plain-text fallback.
+    """
     if not supports_rich_menu():
         return False
 
     console = create_console()
 
-    if console.width < 48:
+    if console.width < MINIMUM_MENU_WIDTH:
         return False
 
     console.print(
