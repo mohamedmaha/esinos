@@ -293,6 +293,27 @@ def run_eat_menu(
 ):
     """Run the memory performance laboratory."""
 
+    from esinos.ui.common.console import (
+        get_interactive_console,
+    )
+
+    from esinos.ui.memory.reports.eat_report import (
+        build_visual_eat_report,
+        build_visual_eat_comparison,
+        build_eat_navigation,
+    )
+
+    console = get_interactive_console(input_fn, output_fn)
+
+    def width():
+        return min(console.width, 112)
+
+    def display(renderable):
+        console.print()
+        console.print(renderable, width=width())
+        console.print()
+
+
     latencies = {
         "memory_access_ns": DEFAULT_MEMORY_ACCESS_NS,
         "tlb_lookup_ns": DEFAULT_TLB_LOOKUP_NS,
@@ -306,30 +327,36 @@ def run_eat_menu(
     try:
 
         output_fn("")
-        output_fn(
-            "ESINOS | MEMORY PERFORMANCE LABORATORY"
-        )
+        if console is None:
+            output_fn(
+                "ESINOS | MEMORY PERFORMANCE LABORATORY"
+            )
 
         while True:
 
-            output_fn("")
-            output_fn("EAT PERFORMANCE MENU")
-            output_fn("=" * 60)
+            if console is not None:
+                display(
+                    build_eat_navigation(memory, latencies, width=width())
+                )
+            else:
+                output_fn("")
+                output_fn("EAT PERFORMANCE MENU")
+                output_fn("=" * 60)
 
-            _show_configuration(
-                memory,
-                latencies,
-                output_fn,
-            )
+                _show_configuration(
+                    memory,
+                    latencies,
+                    output_fn,
+                )
 
-            output_fn("")
-            output_fn("[1] Theoretical EAT Calculator")
-            output_fn("[2] FIFO TLB Performance")
-            output_fn("[3] LRU TLB Performance")
-            output_fn("[4] Compare Memory Performance")
-            output_fn("[5] Change Latency Configuration")
-            output_fn("[6] Change Memory Configuration")
-            output_fn("[0] Back to Main Menu")
+                output_fn("")
+                output_fn("[1] Theoretical EAT Calculator")
+                output_fn("[2] FIFO TLB Performance")
+                output_fn("[3] LRU TLB Performance")
+                output_fn("[4] Compare Memory Performance")
+                output_fn("[5] Change Latency Configuration")
+                output_fn("[6] Change Memory Configuration")
+                output_fn("[0] Back to Main Menu")
 
             choice = input_fn(
                 "Select an option: "
@@ -354,9 +381,12 @@ def run_eat_menu(
                     **latencies,
                 )
 
-                output_fn(
-                    render_eat_report(result)
-                )
+                if console is not None:
+                    display(build_visual_eat_report(result, width=width()))
+                else:
+                    output_fn(
+                        render_eat_report(result)
+                    )
 
             # ==================================
             # SIMULATION-BASED PERFORMANCE
@@ -389,28 +419,31 @@ def run_eat_menu(
                         **latencies,
                     )
 
-                    output_fn(
-                        f"TLB Strategy: {strategy}"
-                    )
+                    if console is not None:
+                        display(build_visual_eat_report(result, width=width(), simulation=simulation))
+                    else:
+                        output_fn(
+                            f"TLB Strategy: {strategy}"
+                        )
 
-                    output_fn(
-                        f"Total Accesses: "
-                        f"{simulation.total_accesses}"
-                    )
+                        output_fn(
+                            f"Total Accesses: "
+                            f"{simulation.total_accesses}"
+                        )
 
-                    output_fn(
-                        f"TLB Hits: "
-                        f"{simulation.tlb_hits}"
-                    )
+                        output_fn(
+                            f"TLB Hits: "
+                            f"{simulation.tlb_hits}"
+                        )
 
-                    output_fn(
-                        f"Page Faults: "
-                        f"{simulation.memory.page_faults}"
-                    )
+                        output_fn(
+                            f"Page Faults: "
+                            f"{simulation.memory.page_faults}"
+                        )
 
-                    output_fn(
-                        render_eat_report(result)
-                    )
+                        output_fn(
+                            render_eat_report(result)
+                        )
 
                 else:
 
@@ -418,13 +451,16 @@ def run_eat_menu(
                         **memory
                     )
 
-                    output_fn(
-                        render_eat_comparison(
-                            fifo,
-                            lru,
-                            **latencies,
+                    if console is not None:
+                        display(build_visual_eat_comparison(fifo, lru, width=width(), **latencies))
+                    else:
+                        output_fn(
+                            render_eat_comparison(
+                                fifo,
+                                lru,
+                                **latencies,
+                            )
                         )
-                    )
 
             # ==================================
             # CHANGE LATENCY CONFIGURATION
