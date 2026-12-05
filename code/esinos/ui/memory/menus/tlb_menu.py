@@ -236,6 +236,27 @@ def run_tlb_menu(
 ):
     """Run the interactive TLB laboratory."""
 
+    from esinos.ui.common.console import (
+        get_interactive_console,
+    )
+
+    from esinos.ui.memory.reports.tlb_report import (
+        build_visual_tlb_report,
+        build_visual_tlb_comparison,
+        build_tlb_navigation,
+    )
+
+    console = get_interactive_console(input_fn, output_fn)
+
+    def width():
+        return min(console.width, 112)
+
+    def display(renderable):
+        console.print()
+        console.print(renderable, width=width())
+        console.print()
+
+
     try:
 
         output_fn("")
@@ -257,47 +278,58 @@ def run_tlb_menu(
 
         while True:
 
-            output_fn("")
-            output_fn("TLB MANAGEMENT MENU")
-            output_fn("=" * 60)
+            if console is not None:
+                display(
+                    build_tlb_navigation(
+                        page_count, frame_count,
+                        page_size, addresses,
+                        ram_strategy, tlb_capacity,
+                        width=width(),
+                    )
+                )
+            else:
+                output_fn("")
+                output_fn("TLB MANAGEMENT MENU")
+                output_fn("=" * 60)
 
-            output_fn(
-                f"Logical Pages: {page_count}"
-            )
+                output_fn(
+                    f"Logical Pages: {page_count}"
+                )
 
-            output_fn(
-                f"Physical Frames: {frame_count}"
-            )
+                output_fn(
+                    f"Physical Frames: {frame_count}"
+                )
 
-            output_fn(
-                f"Page Size: {page_size} B"
-            )
+                output_fn(
+                    f"Page Size: {page_size} B"
+                )
 
-            output_fn(
-                f"RAM Strategy: {ram_strategy}"
-            )
+                output_fn(
+                    f"RAM Strategy: {ram_strategy}"
+                )
 
-            output_fn(
-                f"TLB Capacity: {tlb_capacity}"
-            )
+                output_fn(
+                    f"TLB Capacity: {tlb_capacity}"
+                )
 
-            output_fn(
-                f"Total Accesses: {len(addresses)}"
-            )
+                output_fn(
+                    f"Total Accesses: {len(addresses)}"
+                )
 
-            output_fn(
-                "Logical Addresses: "
-                + ", ".join(map(str, addresses))
-            )
+                output_fn(
+                    "Logical Addresses: "
+                    + ", ".join(map(str, addresses))
+                )
 
-            output_fn("")
-            output_fn("[1] FIFO TLB Simulation")
-            output_fn("[2] LRU TLB Simulation")
-            output_fn("[3] Compare TLB Policies")
-            output_fn("[4] Change RAM Strategy")
-            output_fn("[5] Change TLB Capacity")
-            output_fn("[6] Change Full Configuration")
-            output_fn("[0] Back to Main Menu")
+                output_fn("")
+                output_fn("[1] FIFO TLB Simulation")
+                output_fn("[2] LRU TLB Simulation")
+                output_fn("[3] Compare TLB Policies")
+                output_fn("[4] Change RAM Strategy")
+                output_fn("[5] Change TLB Capacity")
+                output_fn("[6] Change Full Configuration")
+                output_fn("[0] Back to Main Menu")
+
 
             choice = input_fn(
                 "Select an option: "
@@ -326,9 +358,12 @@ def run_tlb_menu(
                     ),
                 )
 
-                output_fn(
-                    render_tlb_report(result)
-                )
+                if console is not None:
+                    display(build_visual_tlb_report(result, width=width()))
+                else:
+                    output_fn(
+                        render_tlb_report(result)
+                    )
 
             # ==================================
             # POLICY COMPARISON
@@ -340,12 +375,15 @@ def run_tlb_menu(
                     **parameters
                 )
 
-                output_fn(
-                    render_tlb_comparison(
-                        fifo,
-                        lru,
+                if console is not None:
+                    display(build_visual_tlb_comparison(fifo, lru, width=width()))
+                else:
+                    output_fn(
+                        render_tlb_comparison(
+                            fifo,
+                            lru,
+                        )
                     )
-                )
 
             # ==================================
             # CHANGE RAM STRATEGY
