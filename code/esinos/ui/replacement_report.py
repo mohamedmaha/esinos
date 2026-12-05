@@ -1,7 +1,5 @@
 
-from esinos.memory.replacement_comparison import (
-    ReplacementComparison,
-)
+from esinos.memory.replacement.replacement_comparison import ReplacementComparison
 
 
 def render_replacement_comparison(

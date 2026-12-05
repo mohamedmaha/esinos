@@ -1,10 +1,8 @@
 
 import pytest
 
-from esinos.memory.page_table import (
-    PageTable,
-    PageTableEntry,
-)
+from esinos.memory.paging.page_table import PageTable
+from esinos.memory.paging.page_table import PageTableEntry
 
 
 def test_page_table_initialization():

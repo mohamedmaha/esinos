@@ -1,18 +1,15 @@
 
 from dataclasses import dataclass
 
-from esinos.memory.page_table import (
-    PageTable,
-    PageTableEntry,
-)
+from esinos.memory.paging.page_table import PageTable
+from esinos.memory.paging.page_table import PageTableEntry
 
-from esinos.memory.address_translation import (
-    AddressTranslator,
-    TranslationResult,
-    PageFaultError,
-)
+from esinos.memory.paging.address_translation import AddressTranslator
+from esinos.memory.paging.address_translation import TranslationResult
+from esinos.memory.paging.address_translation import PageFaultError
 
-from esinos.memory.tlb import TLB, TLBEntry
+from esinos.memory.tlb.tlb import TLB
+from esinos.memory.tlb.tlb import TLBEntry
 
 
 @dataclass(frozen=True, slots=True)

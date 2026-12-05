@@ -2,15 +2,11 @@
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from esinos.memory.tlb import TLBEntry
+from esinos.memory.tlb.tlb import TLBEntry
 
-from esinos.memory.virtual_memory import (
-    VirtualMemoryManager,
-)
+from esinos.memory.virtual.virtual_memory import VirtualMemoryManager
 
-from esinos.memory.virtual_memory_simulation import (
-    VirtualMemorySimulation,
-)
+from esinos.memory.virtual.virtual_memory_simulation import VirtualMemorySimulation
 
 
 @dataclass(frozen=True, slots=True)

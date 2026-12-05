@@ -3,10 +3,8 @@ import pytest
 
 from esinos.ui.tlb_menu import run_tlb_menu
 
-from esinos.memory.tlb_simulation import (
-    simulate_with_tlb,
-    compare_tlb_policies,
-)
+from esinos.memory.tlb.tlb_simulation import simulate_with_tlb
+from esinos.memory.tlb.tlb_simulation import compare_tlb_policies
 
 from esinos.ui.tlb_report import (
     render_tlb_report,

@@ -1,7 +1,7 @@
 
 from dataclasses import dataclass
 
-from esinos.memory.page_table import PageTable
+from esinos.memory.paging.page_table import PageTable
 
 
 class PageFaultError(Exception):

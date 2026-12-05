@@ -1,7 +1,5 @@
 
-from esinos.memory.virtual_memory_simulation import (
-    VirtualMemorySimulation,
-)
+from esinos.memory.virtual.virtual_memory_simulation import VirtualMemorySimulation
 
 
 def _format_table(headers, rows):

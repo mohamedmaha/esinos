@@ -1,7 +1,8 @@
 
 import pytest
 
-from esinos.memory.tlb import TLB, TLBEntry
+from esinos.memory.tlb.tlb import TLB
+from esinos.memory.tlb.tlb import TLBEntry
 
 
 

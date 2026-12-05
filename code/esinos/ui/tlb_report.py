@@ -1,7 +1,5 @@
 
-from esinos.memory.tlb_simulation import (
-    TLBSimulationResult,
-)
+from esinos.memory.tlb.tlb_simulation import TLBSimulationResult
 
 from esinos.ui.virtual_memory_report import (
     render_virtual_memory_report,

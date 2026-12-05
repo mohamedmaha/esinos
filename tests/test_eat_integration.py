@@ -1,16 +1,12 @@
 
 import pytest
 
-from esinos.memory.effective_access_time import EATResult
+from esinos.memory.performance.effective_access_time import EATResult
 
-from esinos.memory.eat_integration import (
-    evaluate_tlb_eat,
-)
+from esinos.memory.performance.eat_integration import evaluate_tlb_eat
 
-from esinos.memory.tlb_simulation import (
-    simulate_with_tlb,
-    compare_tlb_policies,
-)
+from esinos.memory.tlb.tlb_simulation import simulate_with_tlb
+from esinos.memory.tlb.tlb_simulation import compare_tlb_policies
 
 
 ADDRESSES = [0, 128, 10, 256, 20]

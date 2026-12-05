@@ -1,4 +1,4 @@
-from .block import MemoryBlock
+from esinos.memory.allocation.block import MemoryBlock
 
 
 class MemoryManager:

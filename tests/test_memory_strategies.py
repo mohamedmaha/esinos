@@ -1,8 +1,8 @@
 
 import pytest
 
-from esinos.memory.block import MemoryBlock
-from esinos.memory.manager import MemoryManager
+from esinos.memory.allocation.block import MemoryBlock
+from esinos.memory.allocation.manager import MemoryManager
 
 
 def make_fragmented_manager():

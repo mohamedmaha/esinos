@@ -3,11 +3,9 @@ from dataclasses import FrozenInstanceError
 
 import pytest
 
-from esinos.memory.tlb import TLBEntry
+from esinos.memory.tlb.tlb import TLBEntry
 
-from esinos.memory.virtual_memory import (
-    VirtualMemoryManager,
-)
+from esinos.memory.virtual.virtual_memory import VirtualMemoryManager
 
 
 def make_manager(

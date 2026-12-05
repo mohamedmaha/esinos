@@ -3,12 +3,10 @@ from dataclasses import FrozenInstanceError
 
 import pytest
 
-from esinos.memory.optimal import simulate_optimal
+from esinos.memory.replacement.optimal import simulate_optimal
 
-from esinos.memory.virtual_memory_optimal import (
-    OptimalMemoryResult,
-    simulate_virtual_memory_optimal,
-)
+from esinos.memory.virtual.virtual_memory_optimal import OptimalMemoryResult
+from esinos.memory.virtual.virtual_memory_optimal import simulate_virtual_memory_optimal
 
 
 def simulate(addresses, frames=3, size=128):

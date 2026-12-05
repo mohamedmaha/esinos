@@ -3,12 +3,10 @@ from dataclasses import FrozenInstanceError
 
 import pytest
 
-from esinos.memory.page_table import PageTable
-from esinos.memory.address_translation import (
-    AddressTranslator,
-    TranslationResult,
-    PageFaultError,
-)
+from esinos.memory.paging.page_table import PageTable
+from esinos.memory.paging.address_translation import AddressTranslator
+from esinos.memory.paging.address_translation import TranslationResult
+from esinos.memory.paging.address_translation import PageFaultError
 
 
 def make_translator():

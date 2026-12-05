@@ -1,5 +1,5 @@
 
-from esinos.memory.manager import MemoryManager
+from esinos.memory.allocation.manager import MemoryManager
 
 
 def render_memory_map(manager: MemoryManager) -> str:

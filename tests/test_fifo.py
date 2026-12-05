@@ -3,11 +3,9 @@ from dataclasses import FrozenInstanceError
 
 import pytest
 
-from esinos.memory.fifo import simulate_fifo
-from esinos.memory.replacement_result import (
-    PageReplacementResult,
-    PageReplacementStep,
-)
+from esinos.memory.replacement.fifo import simulate_fifo
+from esinos.memory.replacement.replacement_result import PageReplacementResult
+from esinos.memory.replacement.replacement_result import PageReplacementStep
 
 
 def test_fifo_empty_reference_string():

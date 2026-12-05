@@ -3,7 +3,7 @@ from dataclasses import FrozenInstanceError
 
 import pytest
 
-from esinos.memory.tlb import TLBEntry
+from esinos.memory.tlb.tlb import TLBEntry
 
 
 def test_tlb_entry_initialization():

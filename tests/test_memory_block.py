@@ -3,7 +3,7 @@ from dataclasses import FrozenInstanceError
 
 import pytest
 
-from esinos.memory.block import MemoryBlock
+from esinos.memory.allocation.block import MemoryBlock
 
 
 def test_free_memory_block():

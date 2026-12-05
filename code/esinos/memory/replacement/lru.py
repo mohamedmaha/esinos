@@ -1,10 +1,8 @@
 
 from collections.abc import Iterable
 
-from esinos.memory.replacement_result import (
-    PageReplacementStep,
-    PageReplacementResult,
-)
+from esinos.memory.replacement.replacement_result import PageReplacementStep
+from esinos.memory.replacement.replacement_result import PageReplacementResult
 
 
 def simulate_lru(

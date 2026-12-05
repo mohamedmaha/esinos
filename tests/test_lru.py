@@ -3,12 +3,10 @@ from dataclasses import FrozenInstanceError
 
 import pytest
 
-from esinos.memory.fifo import simulate_fifo
-from esinos.memory.lru import simulate_lru
-from esinos.memory.replacement_result import (
-    PageReplacementResult,
-    PageReplacementStep,
-)
+from esinos.memory.replacement.fifo import simulate_fifo
+from esinos.memory.replacement.lru import simulate_lru
+from esinos.memory.replacement.replacement_result import PageReplacementResult
+from esinos.memory.replacement.replacement_result import PageReplacementStep
 
 
 def test_lru_empty_reference_string():

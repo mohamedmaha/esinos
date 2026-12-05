@@ -2,16 +2,12 @@
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from esinos.memory.page_table import PageTableEntry
+from esinos.memory.paging.page_table import PageTableEntry
 
-from esinos.memory.virtual_memory import (
-    VirtualMemoryManager,
-    MemoryAccessResult,
-)
+from esinos.memory.virtual.virtual_memory import VirtualMemoryManager
+from esinos.memory.virtual.virtual_memory import MemoryAccessResult
 
-from esinos.memory.virtual_memory_optimal import (
-    simulate_virtual_memory_optimal,
-)
+from esinos.memory.virtual.virtual_memory_optimal import simulate_virtual_memory_optimal
 
 
 @dataclass(frozen=True, slots=True)

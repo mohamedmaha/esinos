@@ -3,11 +3,9 @@ from dataclasses import FrozenInstanceError
 
 import pytest
 
-from esinos.memory.replacement_comparison import (
-    ReplacementComparison,
-    compare_replacement,
-    compare_frame_capacities,
-)
+from esinos.memory.replacement.replacement_comparison import ReplacementComparison
+from esinos.memory.replacement.replacement_comparison import compare_replacement
+from esinos.memory.replacement.replacement_comparison import compare_frame_capacities
 
 from esinos.ui.replacement_report import (
     render_replacement_comparison,

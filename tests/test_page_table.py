@@ -3,7 +3,7 @@ from dataclasses import FrozenInstanceError
 
 import pytest
 
-from esinos.memory.page_table import PageTableEntry
+from esinos.memory.paging.page_table import PageTableEntry
 
 
 def test_unmapped_page():

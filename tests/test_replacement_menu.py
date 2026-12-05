@@ -91,9 +91,7 @@ def test_individual_algorithm_simulation(
 
 def test_compare_all_algorithms():
 
-    from esinos.memory.replacement_comparison import (
-        compare_replacement,
-    )
+    from esinos.memory.replacement.replacement_comparison import compare_replacement
 
     from esinos.ui.replacement_report import (
         render_replacement_comparison,

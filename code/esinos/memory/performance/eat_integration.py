@@ -1,12 +1,8 @@
 
-from esinos.memory.effective_access_time import (
-    EATResult,
-    calculate_eat,
-)
+from esinos.memory.performance.effective_access_time import EATResult
+from esinos.memory.performance.effective_access_time import calculate_eat
 
-from esinos.memory.tlb_simulation import (
-    TLBSimulationResult,
-)
+from esinos.memory.tlb.tlb_simulation import TLBSimulationResult
 
 
 def evaluate_tlb_eat(

@@ -5,9 +5,7 @@ from esinos.ui.virtual_memory_menu import (
     run_virtual_memory_menu,
 )
 
-from esinos.memory.virtual_memory_simulation import (
-    simulate_virtual_memory,
-)
+from esinos.memory.virtual.virtual_memory_simulation import simulate_virtual_memory
 
 from esinos.ui.virtual_memory_report import (
     render_virtual_memory_report,

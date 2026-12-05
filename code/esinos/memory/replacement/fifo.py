@@ -1,24 +1,20 @@
 
-from collections import defaultdict, deque
+from collections import deque
 from collections.abc import Iterable
 
-from esinos.memory.replacement_result import (
-    PageReplacementStep,
-    PageReplacementResult,
-)
+from esinos.memory.replacement.replacement_result import PageReplacementStep
+from esinos.memory.replacement.replacement_result import PageReplacementResult
 
 
-def simulate_optimal(
+def simulate_fifo(
     references: Iterable[int],
     frame_count: int,
 ) -> PageReplacementResult:
     """
-    Simulate Optimal page replacement.
+    Simulate FIFO page replacement.
 
-    Replace the page whose next reference is
-    farthest in the future.
-
-    Ties are resolved using the lowest frame index.
+    The oldest loaded page is replaced first.
+    Page hits do not change the FIFO order.
     """
 
     # Step 1: Validate frame count
@@ -32,7 +28,7 @@ def simulate_optimal(
             "frame_count must be positive"
         )
 
-    # Step 2: Validate page references
+    # Step 2: Validate reference sequence
     if isinstance(references, (str, bytes)):
         raise TypeError(
             "references must contain integers"
@@ -52,29 +48,19 @@ def simulate_optimal(
                 "page numbers cannot be negative"
             )
 
-    # Step 3: Precompute future access positions
-    future_positions: dict[int, deque[int]] = (
-        defaultdict(deque)
-    )
-
-    for index, page in enumerate(references):
-        future_positions[page].append(index)
-
-    # Step 4: Initialize physical memory
+    # Step 3: Initialize physical memory
     frames: list[int | None] = [
         None
     ] * frame_count
 
+    fifo_queue: deque[int] = deque()
+
     steps: list[PageReplacementStep] = []
 
-    # Sentinel for pages never used again
-    never_used = len(references)
-
-    # Step 5: Process every page reference
-    for index, page in enumerate(references):
-
-        # Remove the current reference
-        future_positions[page].popleft()
+    # Step 4: Process every page reference
+    for step_number, page in enumerate(
+        references, start=1
+    ):
 
         evicted_page = None
 
@@ -89,41 +75,28 @@ def simulate_optimal(
 
             hit = False
 
-            # Use a free frame first
+            # A free frame is available
             if None in frames:
 
                 frame_number = frames.index(None)
 
-            # Otherwise select the optimal victim
+            # All frames are occupied
             else:
 
-                def next_use(frame_index: int) -> int:
-
-                    resident_page = frames[frame_index]
-
-                    positions = future_positions[
-                        resident_page
-                    ]
-
-                    if positions:
-                        return positions[0]
-
-                    return never_used
-
-                frame_number = max(
-                    range(frame_count),
-                    key=next_use,
-                )
+                frame_number = fifo_queue.popleft()
 
                 evicted_page = frames[frame_number]
 
             # Load the requested page
             frames[frame_number] = page
 
-        # Step 6: Save an immutable snapshot
+            # Add the frame to the FIFO queue
+            fifo_queue.append(frame_number)
+
+        # Step 5: Save an immutable snapshot
         steps.append(
             PageReplacementStep(
-                step_number=index + 1,
+                step_number=step_number,
                 page=page,
                 frame_number=frame_number,
                 frames=tuple(frames),
@@ -132,9 +105,9 @@ def simulate_optimal(
             )
         )
 
-    # Step 7: Return the complete simulation
+    # Step 6: Return the complete simulation
     return PageReplacementResult(
-        algorithm="OPT",
+        algorithm="FIFO",
         frame_count=frame_count,
         steps=tuple(steps),
     )

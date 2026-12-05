@@ -3,10 +3,8 @@ from dataclasses import FrozenInstanceError
 
 import pytest
 
-from esinos.memory.effective_access_time import (
-    EATResult,
-    calculate_eat,
-)
+from esinos.memory.performance.effective_access_time import EATResult
+from esinos.memory.performance.effective_access_time import calculate_eat
 
 
 def calculate(**overrides):

@@ -3,13 +3,11 @@ from dataclasses import FrozenInstanceError
 
 import pytest
 
-from esinos.memory.fifo import simulate_fifo
-from esinos.memory.lru import simulate_lru
+from esinos.memory.replacement.fifo import simulate_fifo
+from esinos.memory.replacement.lru import simulate_lru
 
-from esinos.memory.virtual_memory import (
-    VirtualMemoryManager,
-    MemoryAccessResult,
-)
+from esinos.memory.virtual.virtual_memory import VirtualMemoryManager
+from esinos.memory.virtual.virtual_memory import MemoryAccessResult
 
 
 def make_manager(strategy="FIFO"):

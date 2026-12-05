@@ -6,13 +6,11 @@ from itertools import product
 
 import pytest
 
-from esinos.memory.fifo import simulate_fifo
-from esinos.memory.lru import simulate_lru
-from esinos.memory.optimal import simulate_optimal
+from esinos.memory.replacement.fifo import simulate_fifo
+from esinos.memory.replacement.lru import simulate_lru
+from esinos.memory.replacement.optimal import simulate_optimal
 
-from esinos.memory.replacement_comparison import (
-    compare_replacement,
-)
+from esinos.memory.replacement.replacement_comparison import compare_replacement
 
 
 SIMULATORS = {

@@ -1,15 +1,9 @@
 
-from esinos.memory.effective_access_time import (
-    EATResult,
-)
+from esinos.memory.performance.effective_access_time import EATResult
 
-from esinos.memory.eat_integration import (
-    evaluate_tlb_eat,
-)
+from esinos.memory.performance.eat_integration import evaluate_tlb_eat
 
-from esinos.memory.tlb_simulation import (
-    TLBSimulationResult,
-)
+from esinos.memory.tlb.tlb_simulation import TLBSimulationResult
 
 from esinos.ui.tlb_report import (
     render_tlb_comparison,

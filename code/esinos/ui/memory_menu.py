@@ -1,7 +1,7 @@
 
 from collections.abc import Callable
 
-from esinos.memory.manager import MemoryManager
+from esinos.memory.allocation.manager import MemoryManager
 from esinos.ui.memory_map import render_memory_map
 
 

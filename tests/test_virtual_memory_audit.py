@@ -3,13 +3,11 @@ import random
 
 import pytest
 
-from esinos.memory.fifo import simulate_fifo
-from esinos.memory.lru import simulate_lru
-from esinos.memory.optimal import simulate_optimal
+from esinos.memory.replacement.fifo import simulate_fifo
+from esinos.memory.replacement.lru import simulate_lru
+from esinos.memory.replacement.optimal import simulate_optimal
 
-from esinos.memory.virtual_memory_simulation import (
-    simulate_virtual_memory,
-)
+from esinos.memory.virtual.virtual_memory_simulation import simulate_virtual_memory
 
 from esinos.ui.virtual_memory_report import (
     render_virtual_memory_report,

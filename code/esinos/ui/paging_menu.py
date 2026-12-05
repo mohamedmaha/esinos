@@ -1,10 +1,8 @@
 
-from esinos.memory.page_table import PageTable
+from esinos.memory.paging.page_table import PageTable
 
-from esinos.memory.address_translation import (
-    AddressTranslator,
-    PageFaultError,
-)
+from esinos.memory.paging.address_translation import AddressTranslator
+from esinos.memory.paging.address_translation import PageFaultError
 
 def _read_integer(
     prompt,

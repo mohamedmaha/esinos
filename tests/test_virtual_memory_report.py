@@ -3,10 +3,8 @@ from dataclasses import FrozenInstanceError
 
 import pytest
 
-from esinos.memory.virtual_memory_simulation import (
-    VirtualMemorySimulation,
-    simulate_virtual_memory,
-)
+from esinos.memory.virtual.virtual_memory_simulation import VirtualMemorySimulation
+from esinos.memory.virtual.virtual_memory_simulation import simulate_virtual_memory
 
 from esinos.ui.virtual_memory_report import (
     render_virtual_memory_report,

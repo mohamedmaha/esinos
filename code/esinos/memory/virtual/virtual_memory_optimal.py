@@ -2,24 +2,16 @@
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from esinos.memory.page_table import (
-    PageTable,
-    PageTableEntry,
-)
+from esinos.memory.paging.page_table import PageTable
+from esinos.memory.paging.page_table import PageTableEntry
 
-from esinos.memory.address_translation import (
-    AddressTranslator,
-)
+from esinos.memory.paging.address_translation import AddressTranslator
 
-from esinos.memory.optimal import simulate_optimal
+from esinos.memory.replacement.optimal import simulate_optimal
 
-from esinos.memory.replacement_result import (
-    PageReplacementResult,
-)
+from esinos.memory.replacement.replacement_result import PageReplacementResult
 
-from esinos.memory.virtual_memory import (
-    MemoryAccessResult,
-)
+from esinos.memory.virtual.virtual_memory import MemoryAccessResult
 
 
 @dataclass(frozen=True, slots=True)
