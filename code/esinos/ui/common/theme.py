@@ -3,13 +3,13 @@
 from rich.theme import Theme
 
 COLORS = {
-    "brand": "#06B6D4",
-    "cpu": "#3B82F6",
-    "memory": "#A855F7",
-    "filesystem": "#14B8A6",
-    "success": "#22C55E",
-    "warning": "#F59E0B",
-    "error": "#EF4444",
+    "brand": "#22D3EE",
+    "cpu": "#60A5FA",
+    "memory": "#C084FC",
+    "filesystem": "#2DD4BF",
+    "success": "#4ADE80",
+    "warning": "#FBBF24",
+    "error": "#F87171",
     "muted": "#94A3B8",
     "text": "#E2E8F0",
     "border": "#334155",

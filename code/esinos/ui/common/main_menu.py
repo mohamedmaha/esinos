@@ -1,7 +1,4 @@
-"""Modern ESINOS main menu presentation."""
-
-import os
-import sys
+"""Adaptive ESINOS home screen."""
 
 from rich import box
 from rich.console import Group
@@ -11,6 +8,10 @@ from rich.text import Text
 
 from esinos.ui.common.console import create_console
 from esinos.ui.common.navigation import breadcrumb
+from esinos.ui.common.layout import (
+    screen_header,
+    supports_visuals,
+)
 
 
 MENU_SECTIONS = (
@@ -18,124 +19,69 @@ MENU_SECTIONS = (
         "01 / CPU SCHEDULING",
         "cpu",
         (
-            (1, "FCFS Scheduling",
-             "First Come First Served"),
-            (2, "SJF Scheduling",
-             "Shortest Job First"),
-            (3, "Round Robin Scheduling",
-             "Time-sharing scheduling"),
-            (4, "Priority Scheduling",
-             "Priority-based scheduling"),
-            (5, "Compare All Algorithms",
-             "Performance analysis"),
-            (6, "Custom CPU Scheduling",
-             "Configure your own processes"),
+            (1, "FCFS Scheduling", "First Come First Served"),
+            (2, "SJF Scheduling", "Shortest Job First"),
+            (3, "Round Robin Scheduling", "Time-sharing"),
+            (4, "Priority Scheduling", "Priority-based"),
+            (5, "Compare All Algorithms", "Performance"),
+            (6, "Custom CPU Scheduling", "Custom workload"),
         ),
     ),
     (
         "02 / MEMORY MANAGEMENT",
         "memory",
         (
-            (7, "Contiguous Memory Allocation",
-             "First Fit / Best Fit / Worst Fit"),
-            (8, "Paging & Address Translation",
-             "Pages / Frames / Addresses"),
-            (9, "Page Replacement",
-             "FIFO / LRU / Optimal"),
-            (10, "Virtual Memory",
-             "Integrated memory simulation"),
-            (11, "TLB Management",
-             "Translation cache"),
-            (12, "Effective Access Time",
-             "Memory performance"),
+            (7, "Contiguous Memory Allocation", "Allocation strategies"),
+            (8, "Paging & Address Translation", "Pages and frames"),
+            (9, "Page Replacement", "FIFO / LRU / Optimal"),
+            (10, "Virtual Memory", "Memory simulation"),
+            (11, "TLB Management", "Translation cache"),
+            (12, "Effective Access Time", "Access latency"),
         ),
     ),
     (
         "03 / FILE SYSTEM",
         "filesystem",
         (
-            (13, "Inode-Based File System",
-             "Files / Inodes / Disk blocks"),
+            (13, "Inode-Based File System", "Disk laboratory"),
         ),
     ),
 )
 
 
-def supports_rich_menu(
-    *, stdin=None, stdout=None, environ=None
-):
-    """Detect interactive terminal capabilities."""
+def supports_rich_menu(**kwargs):
+    """Preserve the existing visual capability interface."""
 
-    stdin = sys.stdin if stdin is None else stdin
-    stdout = sys.stdout if stdout is None else stdout
-    environ = os.environ if environ is None else environ
-
-    if "NO_COLOR" in environ:
-        return False
-
-    if environ.get("TERM") == "dumb":
-        return False
-
-    return (
-        getattr(stdin, "isatty", lambda: False)()
-        and getattr(stdout, "isatty", lambda: False)()
-    )
+    return supports_visuals(**kwargs)
 
 
 def build_header(width):
-    """Create the ESINOS brand header."""
+    """Build the branded ESINOS header."""
 
-    header = Text(justify="center")
-
-    if width >= 60:
-        logo = (
-            "█████ █████ █████ █   █ █████ █████\n"
-            "█     █       █   ██  █ █   █ █    \n"
-            "████  █████   █   █ █ █ █   █ █████\n"
-            "█         █   █   █  ██ █   █     █\n"
-            "█████ █████ █████ █   █ █████ █████"
-        )
-
-        header.append(logo, style="brand")
-
-    else:
-        header.append("E S I N O S", style="brand")
-
-    header.append("\n\n")
-    header.append(
+    return screen_header(
         "OPERATING SYSTEM SIMULATOR",
-        style="bold",
-    )
-    header.append(
-        "\nExplore. Simulate. Understand.",
-        style="muted",
-    )
-    header.append("\n\n")
-    header.append(
-        "● SIMULATOR READY",
-        style="success",
-    )
-
-    return Panel(
-        header,
-        border_style="brand",
-        box=box.ROUNDED,
-        padding=(1, 2),
+        "Explore. Simulate. Understand.",
+        branded=True,
+        width=width,
     )
 
 
 def build_section(title, style, entries, width):
-    """Create an adaptive menu section."""
+    """Create a compact subsystem navigation panel."""
 
     table = Table.grid(
         expand=True,
         padding=(0, 1),
     )
 
-    table.add_column(width=4, no_wrap=True)
+    table.add_column(
+        width=4,
+        no_wrap=True,
+    )
+
     table.add_column(ratio=1)
 
-    descriptions = width >= 90
+    descriptions = width >= 85
 
     if descriptions:
         table.add_column(ratio=1)
@@ -160,62 +106,93 @@ def build_section(title, style, entries, width):
         title_align="left",
         border_style=style,
         box=box.ROUNDED,
-        padding=(1, 1),
+        padding=(0, 1),
     )
 
 
 def build_footer():
-    """Create the navigation footer."""
+    """Create the compact navigation footer."""
 
     footer = Text()
 
-    footer.append("[0] ", style="muted")
-    footer.append("Exit Simulator")
-    footer.append("\n")
+    footer.append("[0] Exit Simulator", style="muted")
+    footer.append("  |  ")
     footer.append(
         "Select an operation using its number.",
         style="muted",
     )
 
-    return Panel(
-        footer,
-        border_style="border",
-        box=box.ROUNDED,
-        padding=(0, 1),
-    )
+    return footer
 
 
 def build_main_menu(*, width=100):
-    """Create the complete visual menu."""
+    """Build a responsive main menu."""
 
-    sections = [
+    content = [
         breadcrumb("Home"),
         build_header(width),
     ]
 
-    for title, style, entries in MENU_SECTIONS:
+    # Wide terminal: CPU and Memory side by side.
 
-        sections.append(
-            build_section(
-                title,
-                style,
-                entries,
-                width,
-            )
+    if width >= 100:
+
+        grid = Table.grid(
+            expand=True,
+            padding=(0, 1),
         )
 
-    sections.append(build_footer())
+        grid.add_column(ratio=1)
+        grid.add_column(ratio=1)
 
-    return Group(*sections)
+        panel_width = (width - 4) // 2
+
+        cpu = build_section(
+            *MENU_SECTIONS[0],
+            panel_width,
+        )
+
+        memory = build_section(
+            *MENU_SECTIONS[1],
+            panel_width,
+        )
+
+        grid.add_row(cpu, memory)
+
+        content.append(grid)
+
+    # Narrow terminal: vertically stacked sections.
+
+    else:
+
+        for section in MENU_SECTIONS[:2]:
+
+            content.append(
+                build_section(*section, width)
+            )
+
+    content.append(
+        build_section(
+            *MENU_SECTIONS[2],
+            width,
+        )
+    )
+
+    content.append(build_footer())
+
+    return Group(*content)
 
 
 def show_main_menu():
-    """Display Rich or request the legacy fallback."""
+    """Display the visual menu or preserve plain mode."""
 
     if not supports_rich_menu():
         return False
 
     console = create_console()
+
+    if console.width < 40:
+        return False
 
     console.print(
         build_main_menu(width=console.width)

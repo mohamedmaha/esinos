@@ -1,0 +1,246 @@
+"""Premium reusable ESINOS terminal components."""
+
+import os
+import sys
+
+from rich import box
+from rich.panel import Panel
+from rich.table import Table
+from rich.text import Text
+
+
+# Fixed 5 x 5 glyphs.
+# Every letter has exactly the same dimensions.
+
+GLYPHS = {
+    "E": (
+        "11111",
+        "10000",
+        "11110",
+        "10000",
+        "11111",
+    ),
+    "S": (
+        "11111",
+        "10000",
+        "11111",
+        "00001",
+        "11111",
+    ),
+    "I": (
+        "11111",
+        "00100",
+        "00100",
+        "00100",
+        "11111",
+    ),
+    "N": (
+        "10001",
+        "11001",
+        "10101",
+        "10011",
+        "10001",
+    ),
+    "O": (
+        "01110",
+        "10001",
+        "10001",
+        "10001",
+        "01110",
+    ),
+}
+
+
+PROCESS_COLORS = (
+    "#60A5FA",
+    "#C084FC",
+    "#2DD4BF",
+    "#FBBF24",
+    "#F472B6",
+    "#818CF8",
+    "#A3E635",
+    "#FB923C",
+)
+
+
+def wordmark():
+    """Generate the ESINOS logo using fixed-size glyphs."""
+
+    rows = []
+
+    for row in range(5):
+
+        line = " ".join(
+            GLYPHS[letter][row]
+            for letter in "ESINOS"
+        )
+
+        rows.append(
+            line.replace("1", "█").replace("0", " ")
+        )
+
+    return "\n".join(rows)
+
+
+def supports_visuals(
+    *, stdin=None, stdout=None, environ=None
+):
+    """Detect an interactive color-capable terminal."""
+
+    stdin = sys.stdin if stdin is None else stdin
+    stdout = sys.stdout if stdout is None else stdout
+    environ = os.environ if environ is None else environ
+
+    if "NO_COLOR" in environ:
+        return False
+
+    if environ.get("TERM") == "dumb":
+        return False
+
+    return (
+        getattr(stdin, "isatty", lambda: False)()
+        and getattr(stdout, "isatty", lambda: False)()
+    )
+
+
+def screen_header(
+    title,
+    subtitle="",
+    *,
+    accent="brand",
+    width=100,
+    branded=False,
+):
+    """Build a consistent screen heading."""
+
+    content = Text(justify="center")
+
+    if branded:
+
+        if width >= 72:
+            content.append(wordmark(), style=accent)
+        else:
+            content.append("E S I N O S", style=accent)
+
+        content.append("\n")
+
+    content.append(title, style=f"bold {accent}" if not branded else "bold")
+
+    if subtitle:
+        content.append("\n")
+        content.append(subtitle, style="muted")
+
+    return Panel(
+        content,
+        border_style=accent,
+        box=box.ROUNDED,
+        padding=(0, 1),
+    )
+
+
+def metric_strip(metrics, *, width=100, accent="brand"):
+    """Build adaptive performance metric cards."""
+
+    metrics = list(metrics)
+
+    columns = (
+        4 if width >= 112
+        else 3 if width >= 80
+        else 2 if width >= 48
+        else 1
+    )
+
+    columns = min(columns, max(1, len(metrics)))
+
+    grid = Table.grid(
+        expand=True,
+        padding=(0, 1),
+    )
+
+    for _ in range(columns):
+        grid.add_column(ratio=1)
+
+    cards = []
+
+    for label, value in metrics:
+
+        cards.append(
+            Panel(
+                Text(
+                    str(value),
+                    style=accent,
+                    justify="center",
+                ),
+                title=Text(
+                    str(label),
+                    style="muted",
+                ),
+                border_style=accent,
+                box=box.ROUNDED,
+                padding=(0, 1),
+            )
+        )
+
+    for start in range(0, len(cards), columns):
+
+        row = cards[start:start + columns]
+
+        row += [
+            Text("")
+            for _ in range(columns - len(row))
+        ]
+
+        grid.add_row(*row)
+
+    return grid
+
+
+def ratio_bar(
+    used,
+    total,
+    *,
+    width=30,
+    style="brand",
+):
+    """Render a proportional utilization bar."""
+
+    if total <= 0:
+        raise ValueError("Total must be positive.")
+
+    if not 0 <= used <= total:
+        raise ValueError("Invalid utilization value.")
+
+    if width < 1:
+        raise ValueError("Width must be positive.")
+
+    ratio = used / total
+    filled = round(ratio * width)
+
+    result = Text()
+
+    result.append(
+        "█" * filled,
+        style=style,
+    )
+
+    result.append(
+        "░" * (width - filled),
+        style="muted",
+    )
+
+    result.append(f" {ratio:.2%}")
+
+    return result
+
+
+def process_palette(pids):
+    """Assign consistent colors within a simulation."""
+
+    unique_pids = dict.fromkeys(
+        pid for pid in pids if pid is not None
+    )
+
+    return {
+        pid: PROCESS_COLORS[index % len(PROCESS_COLORS)]
+        for index, pid in enumerate(unique_pids)
+    }
