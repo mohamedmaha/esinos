@@ -281,7 +281,7 @@ def show_main_menu():
 
     console = create_console()
 
-    if console.width < 40:
+    if console.width < 48:
         return False
 
     console.print(
