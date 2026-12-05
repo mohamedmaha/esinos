@@ -54,7 +54,49 @@ def read_processes(
 ) -> list[Process]:
     """Interactively create validated Process objects."""
 
-    output_fn("ESINOS - CUSTOM PROCESS INPUT")
+    from rich.text import Text
+
+    from esinos.ui.common.navigation import (
+        breadcrumb,
+        section_title,
+    )
+
+    from esinos.ui.common.messages import status_message
+
+    console = interactive_console(input_fn, output_fn)
+
+    if console is not None:
+
+        width = min(console.width, 112)
+
+        console.print()
+        console.print(
+            breadcrumb("CPU Scheduling", "Custom Input"),
+            width=width,
+        )
+        console.print()
+        console.print(
+            Text("Workload Configuration", style="cpu"),
+            width=width,
+        )
+        console.print(
+            Text(
+                "Define the processes for your simulation.",
+                style="muted",
+            ),
+            width=width,
+        )
+        console.print(
+            Text(
+                "Arrival >= 0 / Burst >= 1 / Priority >= 1",
+                style="muted",
+            ),
+            width=width,
+        )
+        console.print()
+
+    else:
+        output_fn("ESINOS - CUSTOM PROCESS INPUT")
 
     # Step 1: Read the number of processes
     count = read_integer(
@@ -71,7 +113,20 @@ def read_processes(
     for index in range(1, count + 1):
         pid = f"P{index}"
 
-        output_fn(f"\n--- {pid} ---")
+        if console is not None:
+
+            console.print()
+
+            console.print(
+                section_title(
+                    f"PROCESS {index:02} / {count:02} - {pid}",
+                    style="cpu",
+                ),
+                width=width,
+            )
+
+        else:
+            output_fn(f"\n--- {pid} ---")
 
         arrival_time = read_integer(
             "Arrival time: ",
@@ -104,8 +159,48 @@ def read_processes(
 
         processes.append(process)
 
-    output_fn(
-        f"\n{len(processes)} processes created successfully."
-    )
+    if console is not None:
+
+        console.print()
+
+        console.print(
+            status_message(
+                f"{len(processes)} processes created successfully.",
+                level="success",
+            ),
+            width=width,
+        )
+
+    else:
+
+        output_fn(
+            f"\n{len(processes)} processes created successfully."
+        )
 
     return processes
+
+
+
+def interactive_console(input_fn, output_fn):
+    """Enable Rich only for genuine interactive sessions."""
+
+    import builtins
+
+    from esinos.ui.common.console import create_console
+    from esinos.ui.common.layout import supports_visuals
+
+    if input_fn is not builtins.input:
+        return None
+
+    if output_fn is not builtins.print:
+        return None
+
+    if not supports_visuals():
+        return None
+
+    console = create_console()
+
+    if console.width < 48:
+        return None
+
+    return console
