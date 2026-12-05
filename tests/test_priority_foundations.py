@@ -1,7 +1,7 @@
 import pytest
 
-from esinos.scheduling.process import Process
-from esinos.scheduling.priority import (
+from esinos.scheduling.models.process import Process
+from esinos.scheduling.algorithms.priority import (
     _validate_priority_inputs,
     _select_highest_priority_ready,
 )

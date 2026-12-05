@@ -1,4 +1,4 @@
-from esinos.scheduling.summary import SchedulingSummary
+from esinos.scheduling.models.summary import SchedulingSummary
 
 from .table import render_process_table
 from .gantt import render_gantt

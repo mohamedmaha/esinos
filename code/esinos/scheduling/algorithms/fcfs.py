@@ -1,7 +1,8 @@
 from collections.abc import Sequence
 
-from .process import Process
-from .result import GanttSegment, ProcessResult
+from esinos.scheduling.models.process import Process
+from esinos.scheduling.models.result import GanttSegment
+from esinos.scheduling.models.result import ProcessResult
 
 
 def schedule_fcfs(

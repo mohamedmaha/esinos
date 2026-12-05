@@ -1,9 +1,9 @@
 import random
 
-from esinos.scheduling.process import Process
-from esinos.scheduling.fcfs import schedule_fcfs
-from esinos.scheduling.priority import schedule_priority
-from esinos.scheduling.summary import SchedulingSummary
+from esinos.scheduling.models.process import Process
+from esinos.scheduling.algorithms.fcfs import schedule_fcfs
+from esinos.scheduling.algorithms.priority import schedule_priority
+from esinos.scheduling.models.summary import SchedulingSummary
 
 
 def timeline(gantt):

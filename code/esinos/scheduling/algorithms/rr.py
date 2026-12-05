@@ -1,10 +1,11 @@
 from collections import deque
 from collections.abc import Sequence
 
-from .result import GanttSegment, ProcessResult
+from esinos.scheduling.models.result import GanttSegment
+from esinos.scheduling.models.result import ProcessResult
 
 
-from .process import Process
+from esinos.scheduling.models.process import Process
 
 
 def _validate_rr_inputs(

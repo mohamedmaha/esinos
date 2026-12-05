@@ -1,4 +1,4 @@
-from esinos.scheduling.summary import SchedulingSummary
+from esinos.scheduling.models.summary import SchedulingSummary
 
 
 def render_process_table(summary: SchedulingSummary) -> str:

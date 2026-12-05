@@ -1,7 +1,7 @@
 import pytest
 
-from esinos.scheduling.process import Process
-from esinos.scheduling.sjf import (
+from esinos.scheduling.models.process import Process
+from esinos.scheduling.algorithms.sjf import (
     _validate_processes,
     _select_shortest_ready,
 )

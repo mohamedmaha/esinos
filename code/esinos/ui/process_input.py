@@ -1,6 +1,6 @@
 from collections.abc import Callable
 
-from esinos.scheduling.process import Process
+from esinos.scheduling.models.process import Process
 
 
 MAX_CUSTOM_PROCESSES = 20

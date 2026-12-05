@@ -1,7 +1,7 @@
 import pytest
 
-from esinos.scheduling.process import Process
-from esinos.scheduling.fcfs import schedule_fcfs
+from esinos.scheduling.models.process import Process
+from esinos.scheduling.algorithms.fcfs import schedule_fcfs
 
 
 def test_fcfs_standard_case():

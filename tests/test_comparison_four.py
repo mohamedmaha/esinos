@@ -1,11 +1,11 @@
 import pytest
 
-from esinos.scheduling.process import Process
-from esinos.scheduling.fcfs import schedule_fcfs
-from esinos.scheduling.sjf import schedule_sjf
-from esinos.scheduling.rr import schedule_rr
-from esinos.scheduling.priority import schedule_priority
-from esinos.scheduling.summary import SchedulingSummary
+from esinos.scheduling.models.process import Process
+from esinos.scheduling.algorithms.fcfs import schedule_fcfs
+from esinos.scheduling.algorithms.sjf import schedule_sjf
+from esinos.scheduling.algorithms.rr import schedule_rr
+from esinos.scheduling.algorithms.priority import schedule_priority
+from esinos.scheduling.models.summary import SchedulingSummary
 from esinos.ui.comparison_four import (
     render_four_way_comparison,
 )

@@ -1,8 +1,8 @@
 import pytest
 
-from esinos.scheduling.result import GanttSegment, ProcessResult
+from esinos.scheduling.models.result import GanttSegment, ProcessResult
 from dataclasses import FrozenInstanceError
-from esinos.scheduling.process import Process
+from esinos.scheduling.models.process import Process
 
 
 def test_valid_segment():

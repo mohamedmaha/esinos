@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 
-from .result import GanttSegment, ProcessResult
+from esinos.scheduling.models.result import GanttSegment
+from esinos.scheduling.models.result import ProcessResult
 
 
 @dataclass(frozen=True)

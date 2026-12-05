@@ -1,15 +1,17 @@
 from collections.abc import Sequence
 
-from .result import GanttSegment, ProcessResult
+from esinos.scheduling.models.process import Process
 
-from .process import Process
+from esinos.scheduling.models.result import GanttSegment
+from esinos.scheduling.models.result import ProcessResult
 
 
-def _validate_processes(
+def _validate_priority_inputs(
     processes: Sequence[Process],
 ) -> None:
-    """Validate the input processes for SJF scheduling."""
+    """Validate Priority Scheduling inputs."""
 
+    # Step 1: Validate the process collection
     if not isinstance(processes, Sequence) or isinstance(
         processes, (str, bytes)
     ):
@@ -18,6 +20,7 @@ def _validate_processes(
     if len(processes) == 0:
         raise ValueError("processes cannot be empty")
 
+    # Step 2: Validate process objects and unique PIDs
     seen_pids = set()
 
     for process in processes:
@@ -34,57 +37,56 @@ def _validate_processes(
         seen_pids.add(process.pid)
 
 
-def _select_shortest_ready(
+def _select_highest_priority_ready(
     pending: Sequence[Process],
     current_time: int,
 ) -> Process | None:
     """
-    Select the shortest ready process.
+    Select the highest-priority ready process.
 
-    Tie-breaking:
-    1. Shortest burst time
-    2. Earliest arrival time
-    3. Original order in pending
+    Rules:
+    - A process must have arrived.
+    - Lower priority number means higher priority.
+    - Earlier arrival wins when priorities are equal.
+    - Original input order breaks remaining ties.
 
-    Return None if no process is ready.
+    Returns None if no process is ready.
     """
 
-    ready = [
+    ready = (
         process
         for process in pending
         if process.arrival_time <= current_time
-    ]
-
-    if not ready:
-        return None
+    )
 
     return min(
         ready,
         key=lambda process: (
-            process.burst_time,
+            process.priority,
             process.arrival_time,
         ),
+        default=None,
     )
 
 
-def schedule_sjf(
+def schedule_priority(
     processes: Sequence[Process],
 ) -> tuple[list[ProcessResult], list[GanttSegment]]:
     """
-    Schedule processes using non-preemptive SJF.
+    Schedule processes using non-preemptive Priority Scheduling.
 
-    The shortest ready process is selected at each
-    scheduling decision.
-
-    Returns:
-        - List of ProcessResult
-        - List of GanttSegment
+    Rules:
+    - Lower priority number means higher priority.
+    - Only arrived processes can be selected.
+    - Earlier arrival breaks priority ties.
+    - Original input order breaks remaining ties.
+    - Running processes cannot be preempted.
     """
 
-    # Step 1: Validate input
-    _validate_processes(processes)
+    # Step 1: Validate processes
+    _validate_priority_inputs(processes)
 
-    # Step 2: Initialize scheduling state
+    # Step 2: Initialize simulation state
     pending = list(processes)
 
     results: list[ProcessResult] = []
@@ -92,17 +94,16 @@ def schedule_sjf(
 
     current_time = 0
 
-    # Step 3: Continue until all processes finish
+    # Step 3: Continue while processes remain
     while pending:
 
-        selected = _select_shortest_ready(
+        selected = _select_highest_priority_ready(
             pending,
             current_time,
         )
 
-        # Step 4: CPU idle handling
+        # Step 4: Handle CPU idle time
         if selected is None:
-
             next_arrival = min(
                 process.arrival_time
                 for process in pending
@@ -119,33 +120,30 @@ def schedule_sjf(
             current_time = next_arrival
             continue
 
-        # Step 5: Execute selected process
+        # Step 5: Execute the selected process
         start_time = current_time
 
-        completion_time = (
-            start_time + selected.burst_time
-        )
+        current_time += selected.burst_time
 
-        results.append(
-            ProcessResult(
-                process=selected,
-                start_time=start_time,
-                completion_time=completion_time,
-            )
-        )
-
+        # Step 6: Record CPU execution
         gantt.append(
             GanttSegment(
                 pid=selected.pid,
                 start=start_time,
-                end=completion_time,
+                end=current_time,
             )
         )
 
-        # Step 6: Update CPU time
-        current_time = completion_time
+        # Step 7: Record final process results
+        results.append(
+            ProcessResult(
+                process=selected,
+                start_time=start_time,
+                completion_time=current_time,
+            )
+        )
 
-        # Step 7: Remove completed process
+        # Step 8: Remove completed process
         pending.remove(selected)
 
     return results, gantt

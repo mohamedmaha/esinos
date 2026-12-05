@@ -1,4 +1,4 @@
-from .process import Process
+from esinos.scheduling.models.process import Process
 
 from dataclasses import dataclass
 

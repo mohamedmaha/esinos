@@ -1,8 +1,8 @@
 import random
 
-from esinos.scheduling.process import Process
-from esinos.scheduling.fcfs import schedule_fcfs
-from esinos.scheduling.summary import SchedulingSummary
+from esinos.scheduling.models.process import Process
+from esinos.scheduling.algorithms.fcfs import schedule_fcfs
+from esinos.scheduling.models.summary import SchedulingSummary
 
 
 def test_fcfs_random_scenarios():

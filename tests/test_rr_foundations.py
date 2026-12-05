@@ -2,8 +2,8 @@ from collections import deque
 
 import pytest
 
-from esinos.scheduling.process import Process
-from esinos.scheduling.rr import (
+from esinos.scheduling.models.process import Process
+from esinos.scheduling.algorithms.rr import (
     _validate_rr_inputs,
     _enqueue_arrivals,
 )

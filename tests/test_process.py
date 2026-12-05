@@ -2,7 +2,7 @@ from dataclasses import FrozenInstanceError
 
 import pytest
 
-from esinos.scheduling.process import Process
+from esinos.scheduling.models.process import Process
 
 
 def test_valid_process():
