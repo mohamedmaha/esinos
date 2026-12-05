@@ -181,51 +181,48 @@ def screen_header(
 
 
 def metric_strip(metrics, *, width=100, accent="brand"):
-    """Build adaptive performance metric cards."""
+    """Render responsive performance cards."""
+
+    from rich.console import Group
 
     metrics = list(metrics)
 
+    if not metrics:
+        return Text("No metrics available.", style="muted")
+
     columns = (
-        4 if width >= 112
-        else 3 if width >= 80
-        else 2 if width >= 48
+        4 if width >= 104
+        else 2 if width >= 64
         else 1
     )
 
-    columns = min(columns, max(1, len(metrics)))
+    columns = min(columns, len(metrics))
 
     grid = Table.grid(
         expand=True,
         padding=(0, 1),
+        pad_edge=False,
     )
 
     for _ in range(columns):
         grid.add_column(ratio=1)
 
-    cards = []
-
-    for label, value in metrics:
-
-        cards.append(
-            Panel(
-                Text(
-                    str(value),
-                    style=accent,
-                    justify="center",
-                ),
-                title=Text(
-                    str(label),
-                    style="muted",
-                ),
-                border_style=accent,
-                box=box.ROUNDED,
-                padding=(0, 1),
-            )
+    cards = [
+        Panel(
+            Group(
+                Text(str(label), style="muted"),
+                Text(str(value), style=accent),
+            ),
+            border_style="border",
+            box=box.ROUNDED,
+            padding=(0, 1),
         )
+        for label, value in metrics
+    ]
 
-    for start in range(0, len(cards), columns):
+    for index in range(0, len(cards), columns):
 
-        row = cards[start:start + columns]
+        row = cards[index:index + columns]
 
         row += [
             Text("")

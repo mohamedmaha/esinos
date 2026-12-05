@@ -56,18 +56,21 @@ def run_scheduling_demo(algorithm: str) -> None:
         gantt=tuple(gantt),
     )
 
+    from esinos.ui.scheduling.reports.report import (
+        show_visual_report,
+    )
+
+    if show_visual_report(summary, algorithm):
+        return
+
     report = render_scheduling_report(
         summary,
         algorithm,
     )
 
     print()
-    from esinos.ui.scheduling.reports.gantt_visual import (
-        show_execution_timeline,
-    )
 
-    if not show_execution_timeline(summary, report):
-        print(report)
+    print(report)
     print()
 
 
@@ -149,6 +152,13 @@ def run_rr_demo(quantum: int = 3) -> None:
         gantt=tuple(gantt),
     )
 
+    from esinos.ui.scheduling.reports.report import (
+        show_visual_report,
+    )
+
+    if show_visual_report(summary, "RR", quantum=quantum):
+        return
+
     report = render_scheduling_report(
         summary,
         "RR",
@@ -157,12 +167,8 @@ def run_rr_demo(quantum: int = 3) -> None:
     print()
     print(f"Time quantum: {quantum}")
     print()
-    from esinos.ui.scheduling.reports.gantt_visual import (
-        show_execution_timeline,
-    )
 
-    if not show_execution_timeline(summary, report):
-        print(report)
+    print(report)
     print()
 
 
@@ -247,6 +253,13 @@ def run_priority_demo() -> None:
         gantt=tuple(gantt),
     )
 
+    from esinos.ui.scheduling.reports.report import (
+        show_visual_report,
+    )
+
+    if show_visual_report(summary, "PRIORITY"):
+        return
+
     report = render_scheduling_report(
         summary,
         "PRIORITY",
@@ -256,12 +269,8 @@ def run_priority_demo() -> None:
     print("Priority Scheduling (Non-Preemptive)")
     print("Priority rule: lower number = higher priority")
     print()
-    from esinos.ui.scheduling.reports.gantt_visual import (
-        show_execution_timeline,
-    )
 
-    if not show_execution_timeline(summary, report):
-        print(report)
+    print(report)
     print()
 
 

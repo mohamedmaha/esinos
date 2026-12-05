@@ -459,3 +459,178 @@ def show_execution_timeline(summary, report):
     )
 
     return True
+
+
+
+def build_report_timeline(summary, *, width=100):
+    """Render the CPU timeline on a shared alignment grid."""
+
+    from esinos.ui.common.components import make_panel
+
+    palette = timeline_palette(summary)
+
+    chart_width = min(100, width - 7)
+
+    if chart_width < 12:
+        return build_interval_table(summary, palette)
+
+    boundaries = timeline_boundaries(
+        summary,
+        chart_width,
+    )
+
+    top = Text(no_wrap=True, overflow="crop")
+    labels = Text(no_wrap=True, overflow="crop")
+    exact = Text()
+
+    # All rows share the same boundary columns.
+
+    top.append("│", style="muted")
+    labels.append("│", style="muted")
+
+    hidden = 0
+
+    for index, segment in enumerate(summary.gantt):
+
+        color = segment_color(segment, palette)
+        label = safe_label(segment.label)
+
+        start = boundaries[index]
+        end = boundaries[index + 1]
+
+        length = end - start
+
+        if index:
+            exact.append("  |  ", style="muted")
+
+        exact.append(label, style=color)
+
+        exact.append(
+            f" {segment.start}-{segment.end}",
+            style="muted",
+        )
+
+        if length == 0:
+            hidden += 1
+            continue
+
+        # Reserve one cell for the next boundary.
+
+        interior = length - 1
+
+        if interior == 0:
+            hidden += 1
+
+        fill = Style(
+            color=color,
+            bgcolor=color,
+        )
+
+        foreground = Style(
+            color=LABEL_COLOR,
+            bgcolor=color,
+            bold=True,
+        )
+
+        top.append(
+            "█" * interior,
+            style=fill,
+        )
+
+        label_width = cell_len(label)
+
+        if label_width <= interior:
+
+            left = (interior - label_width) // 2
+            right = interior - label_width - left
+
+            labels.append(
+                " " * left + label + " " * right,
+                style=foreground,
+            )
+
+        else:
+
+            labels.append(
+                " " * interior,
+                style=foreground,
+            )
+
+        # The separator occupies the exact same
+        # column in both rows.
+
+        top.append("│", style="muted")
+        labels.append("│", style="muted")
+
+    # ----------------------------------------------
+    # ALIGNED TIME AXIS
+    # ----------------------------------------------
+
+    axis = [" "] * (chart_width + 1)
+
+    final = str(summary.makespan)
+
+    if len(final) + 2 <= len(axis):
+
+        final_start = len(axis) - len(final)
+
+        axis[0] = "0"
+        axis[final_start:] = list(final)
+
+        next_free = 2
+
+        for index, segment in enumerate(summary.gantt[1:], 1):
+
+            position = boundaries[index]
+            timestamp = str(segment.start)
+
+            start = position - len(timestamp) // 2
+            end = start + len(timestamp)
+
+            if start < next_free:
+                continue
+
+            if end >= final_start:
+                continue
+
+            axis[start:end] = list(timestamp)
+
+            next_free = end + 1
+
+        time_axis = Text(
+            "".join(axis),
+            style="muted",
+            no_wrap=True,
+            overflow="crop",
+        )
+
+    else:
+
+        time_axis = Text(
+            f"0 - {final}",
+            style="muted",
+        )
+
+    content = [
+        top,
+        labels,
+        time_axis,
+        Text(""),
+        exact,
+    ]
+
+    if hidden:
+
+        content.append(
+            Text(
+                f"{hidden} short interval(s) below "
+                "chart resolution; exact times shown above.",
+                style="warning",
+            )
+        )
+
+    return make_panel(
+        "01 / CPU EXECUTION TIMELINE",
+        Group(*content),
+        style="cpu",
+    )
