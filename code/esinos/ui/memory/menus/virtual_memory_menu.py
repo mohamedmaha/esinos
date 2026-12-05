@@ -1,13 +1,40 @@
 
-from esinos.memory.virtual.virtual_memory_simulation import simulate_virtual_memory
+"""Interactive virtual memory laboratory for ESINOS.
 
+This module provides configuration, simulation, comparison,
+and step-by-step exploration of demand paging algorithms.
+
+Supported replacement strategies:
+
+    - FIFO: First In, First Out.
+    - LRU: Least Recently Used.
+    - OPT: Optimal page replacement.
+
+Address translation and page replacement remain delegated
+to the virtual memory engine.
+
+Both Rich-based and plain-text interfaces are supported.
+"""
+
+from collections.abc import Callable, Sequence
+
+from rich.console import RenderableType
+from rich.text import Text
+
+from esinos.memory.virtual.virtual_memory_simulation import (
+    VirtualMemorySimulation,
+    simulate_virtual_memory,
+)
+from esinos.ui.common.feedback import emit_feedback as _esinos_feedback
+from esinos.ui.common.prompts import read_prompt as _esinos_prompt
 from esinos.ui.memory.reports.virtual_memory_report import (
     render_virtual_memory_report,
 )
 
-from esinos.ui.common.prompts import read_prompt as _esinos_prompt
 
-from esinos.ui.common.feedback import emit_feedback as _esinos_feedback
+# ============================================================
+# SIMULATION CONFIGURATION
+# ============================================================
 
 
 MAX_PAGES = 256
@@ -15,121 +42,161 @@ MAX_FRAMES = 256
 MAX_PAGE_SIZE = 65536
 MAX_ADDRESSES = 128
 
-
-STRATEGIES = {
+STRATEGIES: dict[str, str] = {
     "1": "FIFO",
     "2": "LRU",
     "3": "OPT",
 }
 
+InputCallback = Callable[[str], str]
+OutputCallback = Callable[[str], object]
 
-# ==========================================
-# INPUT VALIDATION
-# ==========================================
+MemoryConfiguration = tuple[
+    int,
+    int,
+    int,
+    tuple[int, ...],
+]
+
+
+# ============================================================
+# INTEGER INPUT VALIDATION
+# ============================================================
+
 
 def _read_integer(
-    prompt,
+    prompt: str,
     *,
-    minimum,
-    maximum,
-    input_fn,
-    output_fn,
-):
+    minimum: int,
+    maximum: int,
+    input_fn: InputCallback,
+    output_fn: OutputCallback,
+) -> int:
+    """Read an integer within the specified inclusive range.
 
+    Invalid values are rejected without interrupting
+    the configuration workflow.
+    """
     while True:
-
-        raw = _esinos_prompt(input_fn, output_fn, 'memory', prompt).strip()
+        raw = _esinos_prompt(
+            input_fn, output_fn, "memory", prompt
+        ).strip()
 
         try:
             value = int(raw)
 
         except ValueError:
-
-            _esinos_feedback(input_fn, output_fn, 'warning', "Enter a valid integer.")
+            _esinos_feedback(
+                input_fn,
+                output_fn,
+                "warning",
+                "Enter a valid integer.",
+            )
             continue
 
         if not minimum <= value <= maximum:
-
-            _esinos_feedback(input_fn, output_fn, 'warning',
-                f"Enter a value between "
-                f"{minimum} and {maximum}."
+            _esinos_feedback(
+                input_fn,
+                output_fn,
+                "warning",
+                f"Enter a value between {minimum} and {maximum}.",
             )
-
             continue
 
         return value
 
 
+# ============================================================
+# LOGICAL ADDRESS VALIDATION
+# ============================================================
+
+
 def _read_addresses(
     *,
-    logical_memory_size,
-    input_fn,
-    output_fn,
-):
-    """Read and validate logical addresses."""
+    logical_memory_size: int,
+    input_fn: InputCallback,
+    output_fn: OutputCallback,
+) -> tuple[int, ...]:
+    """Read a non-empty sequence of valid logical addresses.
 
+    Addresses may be separated by spaces or commas.
+
+    Access order and repeated addresses are preserved because
+    both directly influence page replacement behavior.
+    """
     maximum = logical_memory_size - 1
 
     while True:
-
-        raw = _esinos_prompt(input_fn, output_fn, 'memory',
-            "Logical addresses (spaces or commas): "
+        raw = _esinos_prompt(
+            input_fn,
+            output_fn,
+            "memory",
+            "Logical addresses (spaces or commas): ",
         ).strip()
 
         tokens = raw.replace(",", " ").split()
 
         if not tokens:
-
-            _esinos_feedback(input_fn, output_fn, 'warning',
-                "Enter at least one logical address."
+            _esinos_feedback(
+                input_fn,
+                output_fn,
+                "warning",
+                "Enter at least one logical address.",
             )
-
             continue
 
+        # Limit workload size to keep simulations manageable.
         if len(tokens) > MAX_ADDRESSES:
-
-            output_fn(
-                f"Maximum {MAX_ADDRESSES} addresses."
-            )
-
+            output_fn(f"Maximum {MAX_ADDRESSES} addresses.")
             continue
 
         try:
-
-            addresses = tuple(
-                int(token)
-                for token in tokens
-            )
+            addresses = tuple(int(token) for token in tokens)
 
         except ValueError:
-
-            _esinos_feedback(input_fn, output_fn, 'warning',
-                "Logical addresses must be integers."
+            _esinos_feedback(
+                input_fn,
+                output_fn,
+                "warning",
+                "Logical addresses must be integers.",
             )
-
             continue
 
+        # Every address must belong to the logical address space.
         if any(
             address < 0 or address > maximum
             for address in addresses
         ):
-
-            _esinos_feedback(input_fn, output_fn, 'warning',
-                f"Logical addresses must be "
-                f"between 0 and {maximum}."
+            _esinos_feedback(
+                input_fn,
+                output_fn,
+                "warning",
+                f"Logical addresses must be between 0 and {maximum}.",
             )
-
             continue
 
         return addresses
 
 
+# ============================================================
+# MEMORY CONFIGURATION
+# ============================================================
+
+
 def _read_configuration(
     *,
-    input_fn,
-    output_fn,
-):
+    input_fn: InputCallback,
+    output_fn: OutputCallback,
+) -> MemoryConfiguration:
+    """Read the complete virtual memory configuration.
 
+    Returns:
+        A tuple containing the logical page count, physical
+        frame count, page size in bytes, and logical addresses.
+
+    All addresses are validated against the configured logical
+    address space before the configuration is returned.
+    """
     output_fn("")
     output_fn("VIRTUAL MEMORY CONFIGURATION")
 
@@ -158,9 +225,7 @@ def _read_configuration(
     )
 
     addresses = _read_addresses(
-        logical_memory_size=(
-            page_count * page_size
-        ),
+        logical_memory_size=page_count * page_size,
         input_fn=input_fn,
         output_fn=output_fn,
     )
@@ -173,13 +238,22 @@ def _read_configuration(
     )
 
 
-# ==========================================
-# COMPARISON REPORT
-# ==========================================
+# ============================================================
+# PLAIN-TEXT COMPARISON REPORT
+# ============================================================
 
-def _render_comparison(results):
-    """Compare simulations of the same workload."""
 
+def _render_comparison(
+    results: Sequence[VirtualMemorySimulation],
+) -> str:
+    """Compare FIFO, LRU, and OPT on the same memory workload.
+
+    Results must be provided in FIFO, LRU, and OPT order.
+
+    The report includes page faults, page hits, replacements,
+    access rates, and all strategies tied for the minimum
+    number of page faults.
+    """
     fifo, lru, optimal = results
 
     lines = [
@@ -231,8 +305,8 @@ def _render_comparison(results):
         ),
     ]
 
+    # Preserve the fixed-width plain-text report format.
     for name, first, second, third in metrics:
-
         lines.append(
             f"{name:<24} | "
             f"{str(first):>12} | "
@@ -245,108 +319,155 @@ def _render_comparison(results):
         for result in results
     )
 
+    # Include every strategy tied for the minimum fault count.
     best = " / ".join(
         result.strategy
         for result in results
         if result.page_faults == minimum_faults
     )
 
-    lines.extend([
-        "",
-        f"Best strategy: {best}",
-        f"Minimum page faults: {minimum_faults}",
-        "",
-        "OPT uses future knowledge of the workload.",
-        "All simulations start with empty memory.",
-    ])
+    lines.extend(
+        [
+            "",
+            f"Best strategy: {best}",
+            f"Minimum page faults: {minimum_faults}",
+            "",
+            "OPT uses future knowledge of the workload.",
+            "All simulations start with empty memory.",
+        ]
+    )
 
     return "\n".join(lines)
 
 
-# ==========================================
-# INTERACTIVE MENU
-# ==========================================
+# ============================================================
+# PLAIN-TEXT NAVIGATION
+# ============================================================
+
+
+def _show_menu(
+    page_count: int,
+    frame_count: int,
+    page_size: int,
+    addresses: tuple[int, ...],
+    output_fn: OutputCallback,
+) -> None:
+    """Display the current configuration and plain-text menu."""
+    output_fn("")
+    output_fn("VIRTUAL MEMORY MENU")
+    output_fn("=" * 50)
+
+    output_fn(f"Logical Pages: {page_count}")
+    output_fn(f"Physical Frames: {frame_count}")
+    output_fn(f"Page Size: {page_size} B")
+    output_fn(f"Virtual Memory: {page_count * page_size} B")
+    output_fn(f"Physical Memory: {frame_count * page_size} B")
+
+    output_fn(
+        "Logical Addresses: "
+        + ", ".join(map(str, addresses))
+    )
+
+    output_fn("")
+    output_fn("[1] FIFO Virtual Memory")
+    output_fn("[2] LRU Virtual Memory")
+    output_fn("[3] Optimal Virtual Memory")
+    output_fn("[4] Compare All Strategies")
+    output_fn("[5] Change Configuration")
+    output_fn("[0] Back to Main Menu")
+
+
+# ============================================================
+# INTERACTIVE VIRTUAL MEMORY LABORATORY
+# ============================================================
+
 
 def run_virtual_memory_menu(
     *,
-    input_fn=input,
-    output_fn=print,
-):
-    """Run the virtual memory laboratory."""
+    input_fn: InputCallback = input,
+    output_fn: OutputCallback = print,
+) -> None:
+    """Run the interactive virtual memory laboratory.
 
-    from esinos.ui.common.console import (
-        get_interactive_console as _explorer_console_factory,
-    )
+    Users can configure memory, simulate individual replacement
+    strategies, compare their performance, and explore the latest
+    individual simulation step by step.
 
-    from esinos.ui.memory.step_explorer import (
-        run_step_explorer as _explore_last_result,
-    )
+    Every simulation starts with empty physical memory.
 
+    Configuration changes invalidate the previous exploration
+    trace. Comparisons preserve the latest individual result.
+
+    EOF and keyboard interruptions return control to the
+    main application.
+    """
+    from esinos.ui.common.console import get_interactive_console
     from esinos.ui.common.feedback import build_feedback
-
-    explorer_console = _explorer_console_factory(
-        input_fn,
-        output_fn,
-    )
-
-    last_result = None
-
-
-    from rich.text import Text
-
-    from esinos.ui.common.console import (
-        get_interactive_console,
-    )
-
     from esinos.ui.common.messages import status_message
-
     from esinos.ui.memory.reports.virtual_memory_report import (
         build_visual_virtual_memory,
         build_visual_vm_comparison,
         build_vm_navigation,
     )
+    from esinos.ui.memory.step_explorer import (
+        run_step_explorer as _explore_last_result,
+    )
 
+    # Share one interactive console across all visual components.
     console = get_interactive_console(input_fn, output_fn)
 
-    def width():
+    last_result: VirtualMemorySimulation | None = None
+
+    def width() -> int:
+        """Return the current visual width capped at 112 columns."""
         return min(console.width, 112)
 
-    def display(renderable):
+    def display(renderable: RenderableType) -> None:
+        """Display a visual component with surrounding spacing."""
         console.print()
         console.print(renderable, width=width())
         console.print()
 
-    def config_output(message):
+    def config_output(message: str) -> None:
+        """Adapt configuration messages to the active display mode."""
         if console is None:
             output_fn(message)
+
         elif not message:
             console.print()
+
         elif message == "VIRTUAL MEMORY CONFIGURATION":
             console.print(
-                Text("Virtual Memory Configuration", style="memory"),
+                Text(
+                    "Virtual Memory Configuration",
+                    style="memory",
+                ),
                 width=width(),
             )
+
         else:
             console.print(
                 status_message(message, level="warning"),
                 width=width(),
             )
 
+    # Preserve the original output identity so read_prompt()
+    # can enable semantic prompt markers through this wrapper.
     config_output._esinos_prompt_output = output_fn
 
-
     try:
-
+        # Display the laboratory introduction.
         if console is None:
             output_fn("")
-            output_fn(
-                "ESINOS | VIRTUAL MEMORY LABORATORY"
-            )
+            output_fn("ESINOS | VIRTUAL MEMORY LABORATORY")
+
         else:
             console.print()
             console.print(
-                Text("ESINOS / Memory Management / Virtual Memory",
-                     style="memory"),
+                Text(
+                    "ESINOS / Memory Management / Virtual Memory",
+                    style="memory",
+                ),
                 width=width(),
             )
 
@@ -361,74 +482,59 @@ def run_virtual_memory_menu(
         )
 
         while True:
+            # ------------------------------------------------
+            # Navigation and current configuration
+            # ------------------------------------------------
 
             if console is not None:
                 display(
                     build_vm_navigation(
-                        page_count, frame_count,
-                        page_size, addresses,
+                        page_count,
+                        frame_count,
+                        page_size,
+                        addresses,
                         width=width(),
                     )
                 )
             else:
-                output_fn("")
-                output_fn("VIRTUAL MEMORY MENU")
-                output_fn("=" * 50)
-
-                output_fn(
-                    f"Logical Pages: {page_count}"
+                _show_menu(
+                    page_count,
+                    frame_count,
+                    page_size,
+                    addresses,
+                    output_fn,
                 )
 
-                output_fn(
-                    f"Physical Frames: {frame_count}"
-                )
-
-                output_fn(
-                    f"Page Size: {page_size} B"
-                )
-
-                output_fn(
-                    f"Virtual Memory: "
-                    f"{page_count * page_size} B"
-                )
-
-                output_fn(
-                    f"Physical Memory: "
-                    f"{frame_count * page_size} B"
-                )
-
-                output_fn(
-                    "Logical Addresses: "
-                    + ", ".join(map(str, addresses))
-                )
-
-                output_fn("")
-                output_fn("[1] FIFO Virtual Memory")
-                output_fn("[2] LRU Virtual Memory")
-                output_fn("[3] Optimal Virtual Memory")
-                output_fn("[4] Compare All Strategies")
-                output_fn("[5] Change Configuration")
-                output_fn("[0] Back to Main Menu")
-
-
-            if explorer_console is not None:
+            # Step exploration is available only in visual mode.
+            if console is not None:
                 if last_result is not None:
-                    explorer_console.print(
+                    console.print(
                         "[S] Explore Last Simulation",
-                        style="memory", markup=False,
+                        style="memory",
+                        markup=False,
                     )
                 else:
-                    explorer_console.print(
-                        "Run an individual simulation to unlock step exploration.",
-                        style="muted", markup=False,
+                    console.print(
+                        "Run an individual simulation to unlock "
+                        "step exploration.",
+                        style="muted",
+                        markup=False,
                     )
-            choice = _esinos_prompt(input_fn, output_fn, 'memory',
-                "Select an option: "
+
+            choice = _esinos_prompt(
+                input_fn,
+                output_fn,
+                "memory",
+                "Select an option: ",
             ).strip()
 
-            if explorer_console is not None and choice.lower() == "s":
+            # ------------------------------------------------
+            # Step-by-step simulation exploration
+            # ------------------------------------------------
+
+            if console is not None and choice.lower() == "s":
                 if last_result is None:
-                    explorer_console.print(
+                    console.print(
                         build_feedback(
                             "Run an individual simulation first.",
                             level="warning",
@@ -437,22 +543,22 @@ def run_virtual_memory_menu(
                 else:
                     _explore_last_result(
                         last_result,
-                        console=explorer_console,
+                        console=console,
                         input_fn=input_fn,
                         output_fn=output_fn,
                     )
+
                 continue
 
-            if choice in ('5',):
+            # A new configuration invalidates the previous trace.
+            if choice == "5":
                 last_result = None
 
-
-            # ==================================
-            # INDIVIDUAL SIMULATION
-            # ==================================
+            # ------------------------------------------------
+            # Individual virtual memory simulation
+            # ------------------------------------------------
 
             if choice in STRATEGIES:
-
                 result = simulate_virtual_memory(
                     addresses=addresses,
                     page_count=page_count,
@@ -460,23 +566,29 @@ def run_virtual_memory_menu(
                     page_size=page_size,
                     strategy=STRATEGIES[choice],
                 )
+
+                # Retain the latest individual simulation.
                 last_result = result
 
                 if console is not None:
-                    display(build_visual_virtual_memory(result, width=width()))
-                else:
-                    output_fn(
-                        render_virtual_memory_report(
-                            result
+                    display(
+                        build_visual_virtual_memory(
+                            result,
+                            width=width(),
                         )
                     )
+                else:
+                    output_fn(
+                        render_virtual_memory_report(result)
+                    )
 
-            # ==================================
-            # STRATEGY COMPARISON
-            # ==================================
+            # ------------------------------------------------
+            # FIFO, LRU, and OPT comparison
+            # ------------------------------------------------
 
             elif choice == "4":
-
+                # All strategies receive identical memory parameters
+                # and logical address sequences.
                 results = tuple(
                     simulate_virtual_memory(
                         addresses=addresses,
@@ -485,24 +597,24 @@ def run_virtual_memory_menu(
                         page_size=page_size,
                         strategy=strategy,
                     )
-                    for strategy in (
-                        "FIFO", "LRU", "OPT"
-                    )
+                    for strategy in ("FIFO", "LRU", "OPT")
                 )
 
                 if console is not None:
-                    display(build_visual_vm_comparison(results, width=width()))
-                else:
-                    output_fn(
-                        _render_comparison(results)
+                    display(
+                        build_visual_vm_comparison(
+                            results,
+                            width=width(),
+                        )
                     )
+                else:
+                    output_fn(_render_comparison(results))
 
-            # ==================================
-            # CHANGE CONFIGURATION
-            # ==================================
+            # ------------------------------------------------
+            # Memory configuration update
+            # ------------------------------------------------
 
             elif choice == "5":
-
                 (
                     page_count,
                     frame_count,
@@ -514,38 +626,56 @@ def run_virtual_memory_menu(
                 )
 
                 if console is None:
-                    _esinos_feedback(input_fn, output_fn, 'success', "Configuration updated.")
+                    _esinos_feedback(
+                        input_fn,
+                        output_fn,
+                        "success",
+                        "Configuration updated.",
+                    )
                 else:
                     console.print(
-                        status_message("Configuration updated.", level="success"),
+                        status_message(
+                            "Configuration updated.",
+                            level="success",
+                        ),
                         width=width(),
                     )
 
-            # ==================================
-            # EXIT AND INVALID OPTIONS
-            # ==================================
+            # ------------------------------------------------
+            # Exit and invalid options
+            # ------------------------------------------------
 
             elif choice == "0":
-
                 if console is None:
-                    _esinos_feedback(input_fn, output_fn, 'info', "Returning to main menu.")
+                    _esinos_feedback(
+                        input_fn,
+                        output_fn,
+                        "info",
+                        "Returning to main menu.",
+                    )
                 else:
                     console.print(
-                        status_message("Returning to main menu.", level="info"),
+                        status_message(
+                            "Returning to main menu.",
+                            level="info",
+                        ),
                         width=width(),
                     )
 
                 return
 
             else:
-
-                _esinos_feedback(input_fn, output_fn, 'warning',
-                    "Invalid option. "
-                    "Please try again."
+                _esinos_feedback(
+                    input_fn,
+                    output_fn,
+                    "warning",
+                    "Invalid option. Please try again.",
                 )
 
     except (EOFError, KeyboardInterrupt):
-
-        _esinos_feedback(input_fn, output_fn, 'info',
-            "\nReturning to main menu."
+        _esinos_feedback(
+            input_fn,
+            output_fn,
+            "info",
+            "\nReturning to main menu.",
         )
