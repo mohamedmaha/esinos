@@ -1,17 +1,42 @@
+
+"""Non-preemptive Priority CPU scheduling for ESINOS.
+
+The scheduler selects the highest-priority process among those
+that have already arrived.
+
+Selection rules:
+    1. Lower numerical values represent higher priorities.
+    2. Earlier arrival times resolve equal priorities.
+    3. Original input order resolves remaining ties.
+
+Once selected, a process executes until its CPU burst is complete.
+The simulation also records CPU idle periods and individual
+process execution results.
+"""
+
 from collections.abc import Sequence
 
 from esinos.scheduling.models.process import Process
+from esinos.scheduling.models.result import GanttSegment, ProcessResult
 
-from esinos.scheduling.models.result import GanttSegment
-from esinos.scheduling.models.result import ProcessResult
+
+# ============================================================
+# INPUT VALIDATION
+# ============================================================
 
 
 def _validate_priority_inputs(
     processes: Sequence[Process],
 ) -> None:
-    """Validate Priority Scheduling inputs."""
+    """Validate the process collection before scheduling.
 
-    # Step 1: Validate the process collection
+    The collection must be a non-empty sequence of Process
+    instances with unique process identifiers.
+
+    Raises:
+        TypeError: If the collection or an element has an invalid type.
+        ValueError: If the sequence is empty or contains duplicate PIDs.
+    """
     if not isinstance(processes, Sequence) or isinstance(
         processes, (str, bytes)
     ):
@@ -20,45 +45,47 @@ def _validate_priority_inputs(
     if len(processes) == 0:
         raise ValueError("processes cannot be empty")
 
-    # Step 2: Validate process objects and unique PIDs
-    seen_pids = set()
+    seen_pids: set[str] = set()
 
     for process in processes:
         if not isinstance(process, Process):
-            raise TypeError(
-                "all elements must be Process objects"
-            )
+            raise TypeError("all elements must be Process objects")
 
         if process.pid in seen_pids:
-            raise ValueError(
-                f"duplicate process ID: {process.pid}"
-            )
+            raise ValueError(f"duplicate process ID: {process.pid}")
 
         seen_pids.add(process.pid)
+
+
+# ============================================================
+# READY PROCESS SELECTION
+# ============================================================
 
 
 def _select_highest_priority_ready(
     pending: Sequence[Process],
     current_time: int,
 ) -> Process | None:
+    """Select the highest-priority process that has already arrived.
+
+    Lower numerical priority values are preferred.
+
+    Equal priorities are resolved by arrival time. If both
+    values are identical, the original input order is preserved.
+
+    Returns:
+        The selected process, or None if no process is ready.
     """
-    Select the highest-priority ready process.
 
-    Rules:
-    - A process must have arrived.
-    - Lower priority number means higher priority.
-    - Earlier arrival wins when priorities are equal.
-    - Original input order breaks remaining ties.
-
-    Returns None if no process is ready.
-    """
-
+    # Only processes that have arrived are eligible for execution.
     ready = (
         process
         for process in pending
         if process.arrival_time <= current_time
     )
 
+    # min() retains the first encountered candidate on equal keys.
+    # This preserves the original input order for remaining ties.
     return min(
         ready,
         key=lambda process: (
@@ -69,40 +96,56 @@ def _select_highest_priority_ready(
     )
 
 
+# ============================================================
+# NON-PREEMPTIVE PRIORITY SCHEDULING
+# ============================================================
+
+
 def schedule_priority(
     processes: Sequence[Process],
 ) -> tuple[list[ProcessResult], list[GanttSegment]]:
-    """
-    Schedule processes using non-preemptive Priority Scheduling.
+    """Simulate non-preemptive Priority CPU scheduling.
 
-    Rules:
-    - Lower priority number means higher priority.
-    - Only arrived processes can be selected.
-    - Earlier arrival breaks priority ties.
-    - Original input order breaks remaining ties.
-    - Running processes cannot be preempted.
+    At each scheduling decision, the highest-priority ready
+    process is selected and executed until completion.
+
+    Newly arriving processes cannot interrupt a running process,
+    even if they have a higher priority.
+
+    Args:
+        processes: Non-empty sequence of processes with unique PIDs.
+
+    Returns:
+        A tuple containing:
+            - Individual process scheduling results.
+            - Chronologically ordered Gantt chart segments,
+              including CPU idle periods.
+
+    Raises:
+        TypeError: If the input collection or its elements are invalid.
+        ValueError: If the sequence is empty or contains duplicate PIDs.
     """
 
-    # Step 1: Validate processes
+    # Validate the complete workload before starting the simulation.
     _validate_priority_inputs(processes)
 
-    # Step 2: Initialize simulation state
-    pending = list(processes)
+    # Copy the input sequence so scheduling does not modify it.
+    # The remaining processes retain their original relative order.
+    pending: list[Process] = list(processes)
 
     results: list[ProcessResult] = []
     gantt: list[GanttSegment] = []
 
     current_time = 0
 
-    # Step 3: Continue while processes remain
+    # Continue scheduling until every process has completed.
     while pending:
-
         selected = _select_highest_priority_ready(
             pending,
             current_time,
         )
 
-        # Step 4: Handle CPU idle time
+        # No process is ready: advance directly to the next arrival.
         if selected is None:
             next_arrival = min(
                 process.arrival_time
@@ -120,12 +163,11 @@ def schedule_priority(
             current_time = next_arrival
             continue
 
-        # Step 5: Execute the selected process
+        # Execute the selected process without preemption.
         start_time = current_time
-
         current_time += selected.burst_time
 
-        # Step 6: Record CPU execution
+        # Record the CPU execution interval.
         gantt.append(
             GanttSegment(
                 pid=selected.pid,
@@ -134,7 +176,7 @@ def schedule_priority(
             )
         )
 
-        # Step 7: Record final process results
+        # Preserve the execution times used by scheduling metrics.
         results.append(
             ProcessResult(
                 process=selected,
@@ -143,7 +185,7 @@ def schedule_priority(
             )
         )
 
-        # Step 8: Remove completed process
+        # Remove the completed process from future scheduling decisions.
         pending.remove(selected)
 
     return results, gantt
