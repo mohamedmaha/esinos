@@ -319,6 +319,19 @@ def run_four_way_comparison_demo(
         gantt=tuple(priority_gantt),
     )
 
+    from esinos.ui.scheduling.reports.comparison_four import (
+        show_visual_comparison,
+    )
+
+    if show_visual_comparison(
+        fcfs_summary,
+        sjf_summary,
+        rr_summary,
+        priority_summary,
+        quantum,
+    ):
+        return
+
     report = render_four_way_comparison(
         fcfs_summary,
         sjf_summary,
