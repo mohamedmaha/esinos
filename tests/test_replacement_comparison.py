@@ -7,7 +7,7 @@ from esinos.memory.replacement.replacement_comparison import ReplacementComparis
 from esinos.memory.replacement.replacement_comparison import compare_replacement
 from esinos.memory.replacement.replacement_comparison import compare_frame_capacities
 
-from esinos.ui.replacement_report import (
+from esinos.ui.memory.reports.replacement_report import (
     render_replacement_comparison,
     render_capacity_comparison,
 )

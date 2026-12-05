@@ -10,7 +10,7 @@ from esinos.filesystem.storage import persistence
 from esinos.filesystem.core.filesystem import FileSystem
 from esinos.filesystem.analysis.consistency import check_image
 from esinos.filesystem.analysis.consistency import check_filesystem
-from esinos.ui.filesystem_menu import run_filesystem_menu
+from esinos.ui.filesystem.filesystem_menu import run_filesystem_menu
 
 
 # ==================================================

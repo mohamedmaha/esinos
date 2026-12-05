@@ -5,7 +5,7 @@ from esinos.scheduling.algorithms.fcfs import schedule_fcfs
 from esinos.scheduling.algorithms.sjf import schedule_sjf
 from esinos.scheduling.algorithms.rr import schedule_rr
 from esinos.scheduling.models.summary import SchedulingSummary
-from esinos.ui.comparison_three import (
+from esinos.ui.scheduling.reports.comparison_three import (
     render_three_way_comparison,
 )
 

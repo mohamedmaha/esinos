@@ -2,7 +2,7 @@
 from collections.abc import Callable
 
 from esinos.memory.allocation.manager import MemoryManager
-from esinos.ui.memory_map import render_memory_map
+from esinos.ui.memory.reports.memory_map import render_memory_map
 
 
 def _read_positive_integer(

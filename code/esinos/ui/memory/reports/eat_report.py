@@ -5,7 +5,7 @@ from esinos.memory.performance.eat_integration import evaluate_tlb_eat
 
 from esinos.memory.tlb.tlb_simulation import TLBSimulationResult
 
-from esinos.ui.tlb_report import (
+from esinos.ui.memory.reports.tlb_report import (
     render_tlb_comparison,
 )
 

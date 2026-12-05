@@ -4,7 +4,7 @@ from esinos.scheduling.models.process import Process
 from esinos.scheduling.algorithms.fcfs import schedule_fcfs
 from esinos.scheduling.algorithms.rr import schedule_rr
 from esinos.scheduling.models.summary import SchedulingSummary
-from esinos.ui.report import render_scheduling_report
+from esinos.ui.scheduling.reports.report import render_scheduling_report
 
 
 def get_timeline(gantt):

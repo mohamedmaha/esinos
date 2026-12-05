@@ -6,7 +6,7 @@ from esinos.filesystem.storage.disk import VirtualDisk
 from esinos.filesystem.analysis.consistency import check_filesystem
 from esinos.filesystem.storage.superblock import BITMAP_OFFSET
 
-from esinos.ui.filesystem_menu import run_filesystem_menu
+from esinos.ui.filesystem.filesystem_menu import run_filesystem_menu
 
 
 # ==================================================

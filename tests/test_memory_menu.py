@@ -5,7 +5,7 @@ import sys
 
 import pytest
 
-from esinos.ui.memory_menu import run_memory_menu
+from esinos.ui.memory.menus.memory_menu import run_memory_menu
 
 
 ROOT = Path(__file__).resolve().parents[1]

@@ -2,7 +2,7 @@
 from esinos.memory.tlb.tlb_simulation import simulate_with_tlb
 from esinos.memory.tlb.tlb_simulation import compare_tlb_policies
 
-from esinos.ui.tlb_report import (
+from esinos.ui.memory.reports.tlb_report import (
     render_tlb_report,
     render_tlb_comparison,
 )

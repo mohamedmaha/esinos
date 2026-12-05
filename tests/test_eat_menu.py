@@ -1,11 +1,11 @@
 
 import pytest
 
-from esinos.ui.eat_menu import run_eat_menu
+from esinos.ui.memory.menus.eat_menu import run_eat_menu
 
 from esinos.memory.tlb.tlb_simulation import compare_tlb_policies
 
-from esinos.ui.eat_report import (
+from esinos.ui.memory.reports.eat_report import (
     render_eat_comparison,
 )
 

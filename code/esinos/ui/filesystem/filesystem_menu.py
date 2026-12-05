@@ -8,7 +8,7 @@ from esinos.filesystem.storage.superblock import Superblock
 from esinos.filesystem.storage.superblock import SUPERBLOCK_SIZE
 from esinos.filesystem.storage.superblock import DISK_SIZE
 
-from esinos.ui.filesystem_report import (
+from esinos.ui.filesystem.filesystem_report import (
     render_file_listing,
     render_inode_table,
     render_block_bitmap,

@@ -8,18 +8,18 @@ from esinos.scheduling.algorithms.rr import schedule_rr
 from esinos.scheduling.algorithms.priority import schedule_priority
 from esinos.scheduling.models.summary import SchedulingSummary
 
-from esinos.ui.report import render_scheduling_report
-from esinos.ui.comparison import render_scheduling_comparison
-from esinos.ui.comparison_three import render_three_way_comparison
-from esinos.ui.custom_scheduling import run_custom_scheduling
+from esinos.ui.scheduling.reports.report import render_scheduling_report
+from esinos.ui.scheduling.reports.comparison import render_scheduling_comparison
+from esinos.ui.scheduling.reports.comparison_three import render_three_way_comparison
+from esinos.ui.scheduling.menus.custom_scheduling import run_custom_scheduling
 
-from esinos.ui.memory_menu import run_memory_menu
-from esinos.ui.paging_menu import run_paging_menu
-from esinos.ui.replacement_menu import run_replacement_menu
-from esinos.ui.virtual_memory_menu import run_virtual_memory_menu
-from esinos.ui.tlb_menu import run_tlb_menu
-from esinos.ui.eat_menu import run_eat_menu
-from esinos.ui.filesystem_menu import run_filesystem_menu
+from esinos.ui.memory.menus.memory_menu import run_memory_menu
+from esinos.ui.memory.menus.paging_menu import run_paging_menu
+from esinos.ui.memory.menus.replacement_menu import run_replacement_menu
+from esinos.ui.memory.menus.virtual_memory_menu import run_virtual_memory_menu
+from esinos.ui.memory.menus.tlb_menu import run_tlb_menu
+from esinos.ui.memory.menus.eat_menu import run_eat_menu
+from esinos.ui.filesystem.filesystem_menu import run_filesystem_menu
 
 
 # ==================================================
@@ -259,7 +259,7 @@ def run_four_way_comparison_demo(
 ) -> None:
     """Compare all four CPU scheduling algorithms."""
 
-    from esinos.ui.comparison_four import (
+    from esinos.ui.scheduling.reports.comparison_four import (
         render_four_way_comparison,
     )
 

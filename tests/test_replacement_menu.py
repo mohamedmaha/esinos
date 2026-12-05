@@ -1,7 +1,7 @@
 
 import pytest
 
-from esinos.ui.replacement_menu import (
+from esinos.ui.memory.menus.replacement_menu import (
     run_replacement_menu,
 )
 
@@ -93,7 +93,7 @@ def test_compare_all_algorithms():
 
     from esinos.memory.replacement.replacement_comparison import compare_replacement
 
-    from esinos.ui.replacement_report import (
+    from esinos.ui.memory.reports.replacement_report import (
         render_replacement_comparison,
     )
 

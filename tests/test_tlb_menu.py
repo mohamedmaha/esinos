@@ -1,12 +1,12 @@
 
 import pytest
 
-from esinos.ui.tlb_menu import run_tlb_menu
+from esinos.ui.memory.menus.tlb_menu import run_tlb_menu
 
 from esinos.memory.tlb.tlb_simulation import simulate_with_tlb
 from esinos.memory.tlb.tlb_simulation import compare_tlb_policies
 
-from esinos.ui.tlb_report import (
+from esinos.ui.memory.reports.tlb_report import (
     render_tlb_report,
     render_tlb_comparison,
 )

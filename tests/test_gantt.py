@@ -3,7 +3,7 @@ import pytest
 from esinos.scheduling.models.process import Process
 from esinos.scheduling.algorithms.fcfs import schedule_fcfs
 from esinos.scheduling.models.summary import SchedulingSummary
-from esinos.ui.gantt import render_gantt
+from esinos.ui.scheduling.reports.gantt import render_gantt
 
 
 def make_summary(processes):

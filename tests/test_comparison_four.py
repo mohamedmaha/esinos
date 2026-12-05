@@ -6,7 +6,7 @@ from esinos.scheduling.algorithms.sjf import schedule_sjf
 from esinos.scheduling.algorithms.rr import schedule_rr
 from esinos.scheduling.algorithms.priority import schedule_priority
 from esinos.scheduling.models.summary import SchedulingSummary
-from esinos.ui.comparison_four import (
+from esinos.ui.scheduling.reports.comparison_four import (
     render_four_way_comparison,
 )
 

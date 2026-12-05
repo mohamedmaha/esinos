@@ -13,7 +13,7 @@ from esinos.memory.performance.eat_integration import evaluate_tlb_eat
 from esinos.memory.tlb.tlb_simulation import simulate_with_tlb
 from esinos.memory.tlb.tlb_simulation import compare_tlb_policies
 
-from esinos.ui.eat_report import (
+from esinos.ui.memory.reports.eat_report import (
     render_eat_report,
     render_eat_comparison,
 )

@@ -9,7 +9,7 @@ from esinos.memory.replacement.optimal import simulate_optimal
 
 from esinos.memory.virtual.virtual_memory_simulation import simulate_virtual_memory
 
-from esinos.ui.virtual_memory_report import (
+from esinos.ui.memory.reports.virtual_memory_report import (
     render_virtual_memory_report,
 )
 

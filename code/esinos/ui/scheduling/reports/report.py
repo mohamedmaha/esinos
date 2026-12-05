@@ -1,7 +1,7 @@
 from esinos.scheduling.models.summary import SchedulingSummary
 
-from .table import render_process_table
-from .gantt import render_gantt
+from esinos.ui.scheduling.reports.table import render_process_table
+from esinos.ui.scheduling.reports.gantt import render_gantt
 
 
 def render_scheduling_report(

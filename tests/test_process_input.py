@@ -6,7 +6,7 @@ from esinos.scheduling.algorithms.sjf import schedule_sjf
 from esinos.scheduling.algorithms.rr import schedule_rr
 from esinos.scheduling.algorithms.priority import schedule_priority
 
-from esinos.ui.process_input import read_processes
+from esinos.ui.scheduling.menus.process_input import read_processes
 
 
 def scripted_reader(*answers):

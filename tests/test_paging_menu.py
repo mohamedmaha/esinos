@@ -1,5 +1,5 @@
 
-from esinos.ui.paging_menu import run_paging_menu
+from esinos.ui.memory.menus.paging_menu import run_paging_menu
 
 def run_session(commands):
     """Execute an interactive menu session."""

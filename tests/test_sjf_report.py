@@ -5,9 +5,9 @@ from esinos.scheduling.algorithms.fcfs import schedule_fcfs
 from esinos.scheduling.algorithms.sjf import schedule_sjf
 from esinos.scheduling.models.summary import SchedulingSummary
 
-from esinos.ui.report import render_scheduling_report
-from esinos.ui.gantt import render_gantt
-from esinos.ui.table import render_process_table
+from esinos.ui.scheduling.reports.report import render_scheduling_report
+from esinos.ui.scheduling.reports.gantt import render_gantt
+from esinos.ui.scheduling.reports.table import render_process_table
 
 
 def make_summary(processes, scheduler):

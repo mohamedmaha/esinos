@@ -3,7 +3,7 @@ import pytest
 
 from esinos.memory.allocation.block import MemoryBlock
 from esinos.memory.allocation.manager import MemoryManager
-from esinos.ui.memory_map import render_memory_map
+from esinos.ui.memory.reports.memory_map import render_memory_map
 
 
 def test_empty_memory_map():
