@@ -223,7 +223,6 @@ ESINOS/
 | [Project Specification](docs/specifications/SPEC.md) | System requirements |
 | [File System Specification](docs/specifications/FILESYSTEM_SPEC.md) | Storage architecture |
 | [Development Log](docs/development/DEVLOG.md) | Development history |
-| [Roadmap](docs/development/ROADMAP.md) | Project milestones |
 | [Test Plan](docs/testing/TEST_PLAN.md) | Validation strategy |
 
 ## 🎓 About
