@@ -1,4 +1,142 @@
+
+"""Three-way CPU scheduling performance comparison for ESINOS.
+
+This module compares FCFS, SJF, and Round Robin scheduling
+summaries generated from an identical process workload.
+
+The report includes aggregate performance metrics, execution
+orders, the Round Robin timeline, and the best algorithms
+according to average waiting and response times.
+
+All scheduling decisions remain delegated to the CPU
+scheduling engine.
+"""
+
+from collections.abc import Mapping, Sequence
+
 from esinos.scheduling.models.summary import SchedulingSummary
+
+
+# ============================================================
+# WORKLOAD VALIDATION
+# ============================================================
+
+
+def _workload(
+    summary: SchedulingSummary,
+) -> dict[str, tuple[int, int, int]]:
+    """Return the original process configuration indexed by PID.
+
+    Each process is represented by its arrival time, burst
+    duration, and priority.
+
+    Dictionary comparison makes workload validation independent
+    of the order of scheduling results.
+    """
+    return {
+        result.pid: (
+            result.process.arrival_time,
+            result.process.burst_time,
+            result.process.priority,
+        )
+        for result in summary.results
+    }
+
+
+# ============================================================
+# PERFORMANCE ANALYSIS
+# ============================================================
+
+
+def _best_algorithms(
+    summaries: Mapping[str, SchedulingSummary],
+    metric_name: str,
+) -> str:
+    """Return all algorithms achieving the minimum metric value.
+
+    Tied algorithms are preserved in their original order.
+    Comparisons use unrounded metric values.
+    """
+    values = {
+        name: getattr(summary, metric_name)
+        for name, summary in summaries.items()
+    }
+
+    minimum = min(values.values())
+
+    return " / ".join(
+        name
+        for name, value in values.items()
+        if value == minimum
+    )
+
+
+# ============================================================
+# COMPARATIVE STATISTICS
+# ============================================================
+
+
+def _build_metric_rows(
+    summaries: Mapping[str, SchedulingSummary],
+) -> list[tuple[str, ...]]:
+    """Build consistently formatted performance comparison rows.
+
+    Metrics are displayed in the order of the supplied
+    scheduling summaries.
+    """
+    metrics = (
+        ("Average WT", "average_waiting_time", ".2f"),
+        ("Average TAT", "average_turnaround_time", ".2f"),
+        ("Average RT", "average_response_time", ".2f"),
+        ("CPU Utilization", "cpu_utilization", ".2f"),
+        ("CPU Busy Time", "cpu_busy_time", ""),
+        ("CPU Idle Time", "cpu_idle_time", ""),
+        ("Makespan", "makespan", ""),
+    )
+
+    rows: list[tuple[str, ...]] = []
+
+    for label, attribute, specification in metrics:
+        suffix = "%" if attribute == "cpu_utilization" else ""
+
+        values = tuple(
+            format(
+                getattr(summary, attribute),
+                specification,
+            ) + suffix
+            for summary in summaries.values()
+        )
+
+        rows.append((label, *values))
+
+    return rows
+
+
+# ============================================================
+# DYNAMIC TABLE FORMATTING
+# ============================================================
+
+
+def _format_row(
+    values: Sequence[str],
+    widths: Sequence[int],
+) -> str:
+    """Left-align metric names and right-align numerical values."""
+    cells = [
+        value.ljust(width)
+        if index == 0
+        else value.rjust(width)
+        for index, (value, width) in enumerate(
+            zip(values, widths, strict=True)
+        )
+    ]
+
+    return " | ".join(cells)
+
+
+# ============================================================
+# COMPLETE THREE-WAY COMPARISON
+# ============================================================
 
 
 def render_three_way_comparison(
@@ -7,15 +145,35 @@ def render_three_way_comparison(
     rr: SchedulingSummary,
     quantum: int,
 ) -> str:
-    """Compare FCFS, SJF and Round Robin on one workload."""
+    """Compare FCFS, SJF, and Round Robin scheduling performance.
 
+    All three summaries must represent an identical workload.
+
+    The report includes aggregate performance metrics,
+    execution orders, the exact Round Robin timeline, and
+    the algorithms achieving the lowest average waiting
+    and response times.
+
+    Args:
+        fcfs: Validated FCFS scheduling summary.
+        sjf: Validated SJF scheduling summary.
+        rr: Validated Round Robin scheduling summary.
+        quantum: Positive Round Robin time quantum.
+
+    Returns:
+        A formatted multiline comparison report.
+
+    Raises:
+        TypeError: If a summary or quantum has an invalid type.
+        ValueError: If quantum is not positive or the
+            workloads are different.
+    """
     summaries = {
         "FCFS": fcfs,
         "SJF": sjf,
         "RR": rr,
     }
 
-    # Step 1: Validate input types
     for name, summary in summaries.items():
         if not isinstance(summary, SchedulingSummary):
             raise TypeError(
@@ -28,117 +186,42 @@ def render_three_way_comparison(
     if quantum <= 0:
         raise ValueError("quantum must be positive")
 
-    # Step 2: Ensure identical workloads
-    def workload(summary):
-        return {
-            result.pid: (
-                result.process.arrival_time,
-                result.process.burst_time,
-                result.process.priority,
-            )
-            for result in summary.results
-        }
-
-    expected_workload = workload(fcfs)
+    # Ensure every algorithm uses the same process configuration.
+    expected_workload = _workload(fcfs)
 
     if (
-        workload(sjf) != expected_workload
-        or workload(rr) != expected_workload
+        _workload(sjf) != expected_workload
+        or _workload(rr) != expected_workload
     ):
         raise ValueError(
             "All algorithms must use identical workloads"
         )
 
-    # Step 3: Prepare comparative statistics
-    rows = [
-        (
-            "Average WT",
-            f"{fcfs.average_waiting_time:.2f}",
-            f"{sjf.average_waiting_time:.2f}",
-            f"{rr.average_waiting_time:.2f}",
-        ),
-        (
-            "Average TAT",
-            f"{fcfs.average_turnaround_time:.2f}",
-            f"{sjf.average_turnaround_time:.2f}",
-            f"{rr.average_turnaround_time:.2f}",
-        ),
-        (
-            "Average RT",
-            f"{fcfs.average_response_time:.2f}",
-            f"{sjf.average_response_time:.2f}",
-            f"{rr.average_response_time:.2f}",
-        ),
-        (
-            "CPU Utilization",
-            f"{fcfs.cpu_utilization:.2f}%",
-            f"{sjf.cpu_utilization:.2f}%",
-            f"{rr.cpu_utilization:.2f}%",
-        ),
-        (
-            "CPU Busy Time",
-            str(fcfs.cpu_busy_time),
-            str(sjf.cpu_busy_time),
-            str(rr.cpu_busy_time),
-        ),
-        (
-            "CPU Idle Time",
-            str(fcfs.cpu_idle_time),
-            str(sjf.cpu_idle_time),
-            str(rr.cpu_idle_time),
-        ),
-        (
-            "Makespan",
-            str(fcfs.makespan),
-            str(sjf.makespan),
-            str(rr.makespan),
-        ),
-    ]
+    headers = (
+        "METRIC",
+        "FCFS",
+        "SJF",
+        f"RR(q={quantum})",
+    )
 
-    # Step 4: Calculate dynamic column widths
-    headers = ("METRIC", "FCFS", "SJF", f"RR(q={quantum})")
+    rows = _build_metric_rows(summaries)
 
+    # Adapt column widths to both headers and displayed values.
     widths = [
         max(
-            [len(headers[i])]
-            + [len(row[i]) for row in rows]
+            len(header),
+            max(len(row[index]) for row in rows),
         )
-        for i in range(4)
+        for index, header in enumerate(headers)
     ]
-
-    def format_row(values):
-        cells = []
-
-        for i, value in enumerate(values):
-            if i == 0:
-                cells.append(value.ljust(widths[i]))
-            else:
-                cells.append(value.rjust(widths[i]))
-
-        return " | ".join(cells)
 
     separator = "-+-".join(
         "-" * width for width in widths
     )
 
-    # Step 5: Determine best average metrics
-    def best_algorithms(metric_name):
-        values = {
-            name: getattr(summary, metric_name)
-            for name, summary in summaries.items()
-        }
+    border = "=" * len(separator)
 
-        minimum = min(values.values())
-
-        winners = [
-            name
-            for name, value in values.items()
-            if value == minimum
-        ]
-
-        return " / ".join(winners)
-
-    # Step 6: Build execution orders
+    # Preserve the result order of both non-preemptive algorithms.
     fcfs_order = " -> ".join(
         result.pid for result in fcfs.results
     )
@@ -147,25 +230,20 @@ def render_three_way_comparison(
         result.pid for result in sjf.results
     )
 
-    # RR has multiple CPU segments for some processes
+    # Preserve every Round Robin execution interval, including
+    # repeated process executions and idle CPU periods.
     rr_timeline = " -> ".join(
         f"{segment.label}[{segment.start}-{segment.end}]"
         for segment in rr.gantt
     )
 
-    # Step 7: Assemble final report
     lines = [
         "FCFS VS SJF VS ROUND ROBIN",
-        "=" * len(separator),
-        format_row(headers),
+        border,
+        _format_row(headers, widths),
         separator,
-    ]
-
-    for row in rows:
-        lines.append(format_row(row))
-
-    lines.extend([
-        "=" * len(separator),
+        *(_format_row(row, widths) for row in rows),
+        border,
         "",
         "EXECUTION ORDER",
         f"FCFS: {fcfs_order}",
@@ -174,9 +252,15 @@ def render_three_way_comparison(
         "",
         "PERFORMANCE ANALYSIS",
         "Best average WT: "
-        + best_algorithms("average_waiting_time"),
+        + _best_algorithms(
+            summaries,
+            "average_waiting_time",
+        ),
         "Best average RT: "
-        + best_algorithms("average_response_time"),
-    ])
+        + _best_algorithms(
+            summaries,
+            "average_response_time",
+        ),
+    ]
 
     return "\n".join(lines)
