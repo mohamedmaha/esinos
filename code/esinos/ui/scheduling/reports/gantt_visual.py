@@ -1,4 +1,24 @@
-"""Adaptive visual CPU execution timeline."""
+
+"""Adaptive visual CPU execution timelines for ESINOS.
+
+This module renders proportional Gantt charts using Rich,
+with consistent process colors, aligned time boundaries,
+and exact execution interval details.
+
+Two visualization formats are supported:
+
+    - The legacy execution timeline.
+    - The modern report timeline with a shared alignment grid.
+
+Short execution intervals may fall below the graphical
+resolution of the terminal. Their exact timing information
+remains available in the corresponding text or table.
+
+All visualization operations are read-only and do not modify
+CPU scheduling results.
+"""
+
+from collections.abc import Mapping, Sequence
 
 from rich import box
 from rich.cells import cell_len
@@ -8,30 +28,49 @@ from rich.style import Style
 from rich.table import Table
 from rich.text import Text
 
+from esinos.scheduling.models.result import GanttSegment
 from esinos.scheduling.models.summary import SchedulingSummary
-
 from esinos.ui.common.console import create_console
-
 from esinos.ui.common.layout import (
+    metric_strip,
     process_palette,
     supports_visuals,
-    metric_strip,
 )
-
 from esinos.ui.common.navigation import section_title
 
+
+# ============================================================
+# VISUAL CONFIGURATION
+# ============================================================
 
 IDLE_COLOR = "#94A3B8"
 LABEL_COLOR = "#0B1019"
 
+MIN_LEGACY_CONSOLE_WIDTH = 40
+MIN_LEGACY_CHART_WIDTH = 48
+MAX_LEGACY_CHART_WIDTH = 96
 
-# --------------------------------------------------
-# PROPORTIONAL SCALING
-# --------------------------------------------------
+MIN_REPORT_CHART_WIDTH = 12
+MAX_REPORT_CHART_WIDTH = 100
 
-def scaled_position(time, total, width):
-    """Map a time boundary to a terminal cell."""
 
+# ============================================================
+# PROPORTIONAL TIME SCALING
+# ============================================================
+
+
+def scaled_position(
+    time: int,
+    total: int,
+    width: int,
+) -> int:
+    """Map a simulated time boundary to a terminal cell.
+
+    Integer arithmetic provides nearest-integer rounding
+    without introducing floating-point precision errors.
+
+    The resulting position is between zero and width.
+    """
     if total <= 0 or width < 1:
         raise ValueError("Invalid timeline dimensions.")
 
@@ -41,69 +80,96 @@ def scaled_position(time, total, width):
     return (2 * time * width + total) // (2 * total)
 
 
-def timeline_boundaries(summary, width):
-    """Return proportional execution boundaries."""
+def timeline_boundaries(
+    summary: SchedulingSummary,
+    width: int,
+) -> list[int]:
+    """Return proportional boundaries for all execution intervals.
 
+    Every segment is mapped onto the same time scale.
+    The final boundary represents the complete chart width.
+    """
     if not isinstance(summary, SchedulingSummary):
         raise TypeError("Invalid scheduling summary.")
 
     if width < 1:
         raise ValueError("Width must be positive.")
 
+    total = summary.makespan
+
     return [
         scaled_position(
             segment.start,
-            summary.makespan,
+            total,
             width,
         )
         for segment in summary.gantt
     ] + [width]
 
 
-# --------------------------------------------------
-# PROCESS COLOR SYSTEM
-# --------------------------------------------------
+# ============================================================
+# PROCESS COLORS AND DISPLAY LABELS
+# ============================================================
 
-def timeline_palette(summary):
-    """Assign colors consistently across algorithms."""
 
+def timeline_palette(
+    summary: SchedulingSummary,
+) -> dict[str, str]:
+    """Assign deterministic colors to process identifiers.
+
+    Sorting process identifiers keeps color assignments
+    consistent across algorithms using the same workload.
+    """
     return process_palette(
         sorted(result.pid for result in summary.results)
     )
 
 
-def segment_color(segment, palette):
-    """Resolve a process or idle interval color."""
-
+def segment_color(
+    segment: GanttSegment,
+    palette: Mapping[str, str],
+) -> str:
+    """Return the color of a process or idle execution interval."""
     if segment.pid is None:
         return IDLE_COLOR
 
     return palette[segment.pid]
 
 
-def safe_label(value):
-    """Keep displayed identifiers printable."""
+def safe_label(value: object) -> str:
+    """Replace non-printable characters in displayed identifiers.
 
+    Sanitization affects only the rendered label.
+    The original process identifier remains unchanged.
+    """
     return "".join(
         character if character.isprintable() else "?"
         for character in str(value)
     )
 
 
-# --------------------------------------------------
-# TIMELINE BAR
-# --------------------------------------------------
+# ============================================================
+# LEGACY PROPORTIONAL TIMELINE BAR
+# ============================================================
 
-def build_timeline_bar(summary, width, palette=None):
-    """Render the proportional CPU execution bar."""
 
+def build_timeline_bar(
+    summary: SchedulingSummary,
+    width: int,
+    palette: Mapping[str, str] | None = None,
+) -> Text:
+    """Render the legacy single-row proportional execution bar.
+
+    Labels are displayed only when the corresponding segment
+    contains sufficient terminal cells.
+
+    Intervals below graphical resolution are omitted from
+    the bar but remain available in the exact interval table.
+    """
     if palette is None:
         palette = timeline_palette(summary)
 
-    boundaries = timeline_boundaries(
-        summary,
-        width,
-    )
+    boundaries = timeline_boundaries(summary, width)
 
     bar = Text(
         no_wrap=True,
@@ -111,23 +177,18 @@ def build_timeline_bar(summary, width, palette=None):
     )
 
     for index, segment in enumerate(summary.gantt):
-
-        length = (
-            boundaries[index + 1]
-            - boundaries[index]
-        )
+        length = boundaries[index + 1] - boundaries[index]
 
         if length == 0:
             continue
 
         color = segment_color(segment, palette)
-
         label = safe_label(segment.label)
 
+        # Unicode labels may occupy multiple terminal cells.
         label_width = cell_len(label)
 
         if label_width + 2 <= length:
-
             left = (length - label_width) // 2
             right = length - label_width - left
 
@@ -145,7 +206,6 @@ def build_timeline_bar(summary, width, palette=None):
             bar.append("█" * right, style=color)
 
         else:
-
             symbol = "░" if segment.pid is None else "█"
 
             bar.append(
@@ -156,20 +216,27 @@ def build_timeline_bar(summary, width, palette=None):
     return bar
 
 
-# --------------------------------------------------
-# TIME AXIS
-# --------------------------------------------------
+# ============================================================
+# LEGACY TIME AXIS
+# ============================================================
 
-def build_time_axis(summary, width):
-    """Build readable timestamps without overlapping."""
 
+def build_time_axis(
+    summary: SchedulingSummary,
+    width: int,
+) -> Text:
+    """Build the legacy time axis without overlapping timestamps.
+
+    The initial and final times are prioritized.
+    Intermediate timestamps are displayed only when enough
+    space is available.
+    """
     if width < 1:
         raise ValueError("Width must be positive.")
 
     final = str(summary.makespan)
 
     if len(final) + 2 > width:
-
         return Text(
             f"0 -> {final}",
             style="muted",
@@ -180,13 +247,11 @@ def build_time_axis(summary, width):
     final_start = width - len(final)
 
     axis[0] = "0"
-
     axis[final_start:] = list(final)
 
     next_free = 2
 
     for segment in summary.gantt[1:]:
-
         position = scaled_position(
             segment.start,
             summary.makespan,
@@ -194,18 +259,16 @@ def build_time_axis(summary, width):
         )
 
         label = str(segment.start)
+        end = position + len(label)
 
-        if position < next_free:
+        # Keep intermediate timestamps separated from each other
+        # and from the final completion time.
+        if position < next_free or end >= final_start:
             continue
 
-        if position + len(label) >= final_start:
-            continue
+        axis[position:end] = list(label)
 
-        axis[
-            position:position + len(label)
-        ] = list(label)
-
-        next_free = position + len(label) + 1
+        next_free = end + 1
 
     return Text(
         "".join(axis),
@@ -215,49 +278,49 @@ def build_time_axis(summary, width):
     )
 
 
-# --------------------------------------------------
-# PROCESS LEGEND
-# --------------------------------------------------
+# ============================================================
+# PROCESS COLOR LEGEND
+# ============================================================
 
-def build_legend(summary, palette=None):
-    """Explain the colors used in the timeline."""
 
+def build_legend(
+    summary: SchedulingSummary,
+    palette: Mapping[str, str] | None = None,
+) -> Text:
+    """Explain process colors and idle intervals."""
     if palette is None:
         palette = timeline_palette(summary)
 
     legend = Text()
 
     for pid, color in palette.items():
-
         if legend:
             legend.append("   ")
 
         legend.append("■ ", style=color)
-
-        legend.append(
-            safe_label(pid),
-            style=color,
-        )
+        legend.append(safe_label(pid), style=color)
 
     if summary.cpu_idle_time:
-
         legend.append("   ")
-
-        legend.append(
-            "░ IDLE",
-            style=IDLE_COLOR,
-        )
+        legend.append("░ IDLE", style=IDLE_COLOR)
 
     return legend
 
 
-# --------------------------------------------------
-# EXACT EXECUTION DETAILS
-# --------------------------------------------------
+# ============================================================
+# EXACT EXECUTION INTERVAL TABLE
+# ============================================================
 
-def build_interval_table(summary, palette=None):
-    """Display every execution interval exactly."""
 
+def build_interval_table(
+    summary: SchedulingSummary,
+    palette: Mapping[str, str] | None = None,
+) -> Table:
+    """Display every execution interval with exact timing values.
+
+    Unlike the proportional chart, this table preserves every
+    interval regardless of its duration or display resolution.
+    """
     if palette is None:
         palette = timeline_palette(summary)
 
@@ -275,19 +338,13 @@ def build_interval_table(summary, palette=None):
     table.add_column("End", justify="right")
     table.add_column("Duration", justify="right")
 
-    for index, segment in enumerate(
-        summary.gantt,
-        start=1,
-    ):
-
+    for index, segment in enumerate(summary.gantt, start=1):
         table.add_row(
             Text(f"{index:02}", style="muted"),
-
             Text(
                 safe_label(segment.label),
                 style=segment_color(segment, palette),
             ),
-
             Text(str(segment.start)),
             Text(str(segment.end)),
             Text(str(segment.duration)),
@@ -296,25 +353,101 @@ def build_interval_table(summary, palette=None):
     return table
 
 
-# --------------------------------------------------
-# COMPLETE VISUAL TIMELINE
-# --------------------------------------------------
+# ============================================================
+# LEGACY TIMELINE PANEL
+# ============================================================
+
+
+def _build_legacy_chart(
+    summary: SchedulingSummary,
+    width: int,
+    palette: Mapping[str, str],
+) -> Panel:
+    """Build the legacy proportional timeline panel."""
+    chart_width = min(
+        MAX_LEGACY_CHART_WIDTH,
+        width - 4,
+    )
+
+    boundaries = timeline_boundaries(
+        summary,
+        chart_width,
+    )
+
+    hidden = sum(
+        start == end
+        for start, end in zip(
+            boundaries,
+            boundaries[1:],
+        )
+    )
+
+    chart_elements = [
+        build_timeline_bar(
+            summary,
+            chart_width,
+            palette,
+        ),
+        build_time_axis(
+            summary,
+            chart_width,
+        ),
+        Text(""),
+        build_legend(summary, palette),
+        Text(
+            "Scale: "
+            f"{summary.makespan} time units "
+            f"/ {chart_width} cells",
+            style="muted",
+        ),
+    ]
+
+    if hidden:
+        chart_elements.append(
+            Text(
+                f"{hidden} short interval(s) below "
+                "display resolution. See exact table.",
+                style="warning",
+            )
+        )
+
+    return Panel(
+        Group(*chart_elements),
+        title=Text(
+            "CPU EXECUTION TIMELINE",
+            style="cpu",
+        ),
+        title_align="left",
+        border_style="cpu",
+        box=box.ROUNDED,
+        padding=(0, 1),
+    )
+
+
+# ============================================================
+# COMPLETE LEGACY EXECUTION TIMELINE
+# ============================================================
+
 
 def build_execution_timeline(
-    summary,
+    summary: SchedulingSummary,
     *,
-    width=100,
-):
-    """Build a responsive CPU timeline dashboard."""
+    width: int = 100,
+) -> Group:
+    """Build the legacy responsive CPU execution dashboard.
 
+    The proportional chart is displayed only when the terminal
+    is sufficiently wide.
+
+    CPU metrics and exact execution intervals remain available
+    at smaller widths.
+    """
     if not isinstance(summary, SchedulingSummary):
         raise TypeError("Invalid scheduling summary.")
 
     palette = timeline_palette(summary)
 
-    elements = []
-
-    elements.append(
+    elements = [
         metric_strip(
             [
                 ("CPU Busy", summary.cpu_busy_time),
@@ -324,108 +457,57 @@ def build_execution_timeline(
             width=width,
             accent="cpu",
         )
-    )
+    ]
 
-    if width >= 48:
-
-        chart_width = min(96, width - 4)
-
-        boundaries = timeline_boundaries(
-            summary,
-            chart_width,
-        )
-
-        hidden = sum(
-            start == end
-            for start, end in zip(
-                boundaries,
-                boundaries[1:],
+    if width >= MIN_LEGACY_CHART_WIDTH:
+        elements.append(
+            _build_legacy_chart(
+                summary,
+                width,
+                palette,
             )
         )
 
-        chart_elements = [
-            build_timeline_bar(
+    elements.extend(
+        [
+            section_title(
+                "EXECUTION INTERVALS",
+                style="cpu",
+            ),
+            build_interval_table(
                 summary,
-                chart_width,
                 palette,
             ),
-
-            build_time_axis(
-                summary,
-                chart_width,
-            ),
-
-            Text(""),
-
-            build_legend(summary, palette),
-
-            Text(
-                "Scale: "
-                f"{summary.makespan} time units "
-                f"/ {chart_width} cells",
-                style="muted",
-            ),
         ]
-
-        if hidden:
-
-            chart_elements.append(
-                Text(
-                    f"{hidden} short interval(s) below "
-                    "display resolution. See exact table.",
-                    style="warning",
-                )
-            )
-
-        elements.append(
-            Panel(
-                Group(*chart_elements),
-                title=Text(
-                    "CPU EXECUTION TIMELINE",
-                    style="cpu",
-                ),
-                title_align="left",
-                border_style="cpu",
-                box=box.ROUNDED,
-                padding=(0, 1),
-            )
-        )
-
-    elements.append(
-        section_title(
-            "EXECUTION INTERVALS",
-            style="cpu",
-        )
-    )
-
-    elements.append(
-        build_interval_table(
-            summary,
-            palette,
-        )
     )
 
     return Group(*elements)
 
 
-# --------------------------------------------------
+# ============================================================
 # LEGACY REPORT INTEGRATION
-# --------------------------------------------------
+# ============================================================
 
-def show_execution_timeline(summary, report):
-    """Replace only the Gantt section in Rich mode.
 
-    Keep the original report unchanged in plain mode.
-    Return False when the caller must print the
-    original text report.
+def show_execution_timeline(
+    summary: SchedulingSummary,
+    report: str,
+) -> bool:
+    """Replace the Gantt section of a legacy report in Rich mode.
+
+    The original report remains unchanged when visual rendering
+    is unavailable or its expected section markers are missing.
+
+    Returns:
+        True if the visual report was displayed.
+        False if the caller must display the original report.
     """
-
     if not supports_visuals():
         return False
 
     console = create_console()
 
-    if console.width < 40:
+    if console.width < MIN_LEGACY_CONSOLE_WIDTH:
         return False
 
     before, marker, remaining = report.partition(
@@ -461,29 +543,88 @@ def show_execution_timeline(summary, report):
     return True
 
 
+# ============================================================
+# MODERN SHARED-GRID TIME AXIS
+# ============================================================
 
-def build_report_timeline(summary, *, width=100):
-    """Render the CPU timeline on a shared alignment grid."""
 
-    from esinos.ui.common.components import make_panel
+def _build_aligned_time_axis(
+    summary: SchedulingSummary,
+    boundaries: Sequence[int],
+    chart_width: int,
+) -> Text:
+    """Build the centered time axis of the modern timeline.
 
-    palette = timeline_palette(summary)
+    The axis includes one additional cell for the initial
+    boundary separator.
 
-    chart_width = min(100, width - 7)
+    Intermediate timestamps are centered on their respective
+    boundaries whenever sufficient space is available.
+    """
+    axis = [" "] * (chart_width + 1)
 
-    if chart_width < 12:
-        return build_interval_table(summary, palette)
+    final = str(summary.makespan)
 
-    boundaries = timeline_boundaries(
-        summary,
-        chart_width,
+    if len(final) + 2 > len(axis):
+        return Text(
+            f"0 - {final}",
+            style="muted",
+        )
+
+    final_start = len(axis) - len(final)
+
+    axis[0] = "0"
+    axis[final_start:] = list(final)
+
+    next_free = 2
+
+    for index, segment in enumerate(summary.gantt[1:], start=1):
+        position = boundaries[index]
+        timestamp = str(segment.start)
+
+        start = position - len(timestamp) // 2
+        end = start + len(timestamp)
+
+        # Preserve readability by skipping overlapping timestamps.
+        if start < next_free or end >= final_start:
+            continue
+
+        axis[start:end] = list(timestamp)
+
+        next_free = end + 1
+
+    return Text(
+        "".join(axis),
+        style="muted",
+        no_wrap=True,
+        overflow="crop",
     )
 
+
+# ============================================================
+# MODERN SHARED-GRID TIMELINE ROWS
+# ============================================================
+
+
+def _build_report_rows(
+    summary: SchedulingSummary,
+    boundaries: Sequence[int],
+    palette: Mapping[str, str],
+) -> tuple[Text, Text, Text, int]:
+    """Build the aligned graphical and exact execution rows.
+
+    Both graphical rows use the same boundary positions.
+
+    One cell is reserved for each visible interval's ending
+    separator. Intervals occupying zero or one cell cannot
+    display a meaningful graphical interior.
+
+    Exact timing information is preserved for every interval,
+    including those below graphical resolution.
+    """
     top = Text(no_wrap=True, overflow="crop")
     labels = Text(no_wrap=True, overflow="crop")
     exact = Text()
-
-    # All rows share the same boundary columns.
 
     top.append("│", style="muted")
     labels.append("│", style="muted")
@@ -491,15 +632,12 @@ def build_report_timeline(summary, *, width=100):
     hidden = 0
 
     for index, segment in enumerate(summary.gantt):
-
         color = segment_color(segment, palette)
         label = safe_label(segment.label)
 
-        start = boundaries[index]
-        end = boundaries[index + 1]
+        length = boundaries[index + 1] - boundaries[index]
 
-        length = end - start
-
+        # Record exact timing before any graphical filtering.
         if index:
             exact.append("  |  ", style="muted")
 
@@ -514,8 +652,7 @@ def build_report_timeline(summary, *, width=100):
             hidden += 1
             continue
 
-        # Reserve one cell for the next boundary.
-
+        # Reserve one cell for the next boundary separator.
         interior = length - 1
 
         if interior == 0:
@@ -540,7 +677,6 @@ def build_report_timeline(summary, *, width=100):
         label_width = cell_len(label)
 
         if label_width <= interior:
-
             left = (interior - label_width) // 2
             right = interior - label_width - left
 
@@ -550,66 +686,67 @@ def build_report_timeline(summary, *, width=100):
             )
 
         else:
-
             labels.append(
                 " " * interior,
                 style=foreground,
             )
 
-        # The separator occupies the exact same
-        # column in both rows.
-
+        # Both rows place their separators on the same grid.
         top.append("│", style="muted")
         labels.append("│", style="muted")
 
-    # ----------------------------------------------
-    # ALIGNED TIME AXIS
-    # ----------------------------------------------
+    return top, labels, exact, hidden
 
-    axis = [" "] * (chart_width + 1)
 
-    final = str(summary.makespan)
+# ============================================================
+# COMPLETE MODERN REPORT TIMELINE
+# ============================================================
 
-    if len(final) + 2 <= len(axis):
 
-        final_start = len(axis) - len(final)
+def build_report_timeline(
+    summary: SchedulingSummary,
+    *,
+    width: int = 100,
+) -> Panel | Table:
+    """Render the modern CPU timeline on a shared alignment grid.
 
-        axis[0] = "0"
-        axis[final_start:] = list(final)
+    The report combines proportional execution bars, centered
+    process labels, aligned timestamps, and exact intervals.
 
-        next_free = 2
+    When the available chart width is too small, an exact
+    execution interval table is returned instead.
+    """
+    from esinos.ui.common.components import make_panel
 
-        for index, segment in enumerate(summary.gantt[1:], 1):
+    palette = timeline_palette(summary)
 
-            position = boundaries[index]
-            timestamp = str(segment.start)
+    chart_width = min(
+        MAX_REPORT_CHART_WIDTH,
+        width - 7,
+    )
 
-            start = position - len(timestamp) // 2
-            end = start + len(timestamp)
-
-            if start < next_free:
-                continue
-
-            if end >= final_start:
-                continue
-
-            axis[start:end] = list(timestamp)
-
-            next_free = end + 1
-
-        time_axis = Text(
-            "".join(axis),
-            style="muted",
-            no_wrap=True,
-            overflow="crop",
+    if chart_width < MIN_REPORT_CHART_WIDTH:
+        return build_interval_table(
+            summary,
+            palette,
         )
 
-    else:
+    boundaries = timeline_boundaries(
+        summary,
+        chart_width,
+    )
 
-        time_axis = Text(
-            f"0 - {final}",
-            style="muted",
-        )
+    top, labels, exact, hidden = _build_report_rows(
+        summary,
+        boundaries,
+        palette,
+    )
+
+    time_axis = _build_aligned_time_axis(
+        summary,
+        boundaries,
+        chart_width,
+    )
 
     content = [
         top,
@@ -620,7 +757,6 @@ def build_report_timeline(summary, *, width=100):
     ]
 
     if hidden:
-
         content.append(
             Text(
                 f"{hidden} short interval(s) below "
