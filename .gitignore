@@ -1,15 +1,60 @@
+
+# ============================================================
+# ESINOS — Git Ignore Configuration
+# ============================================================
+
+# Python virtual environments
 .venv/
+venv/
+env/
+
+# Python bytecode and cache files
 __pycache__/
-.pytest_cache/
 *.py[cod]
-*.log
-.vscode/
-# ESINOS virtual disk
-esinos.disk
-.esinos.disk.*.tmp
-# Code coverage and static analysis
+*$py.class
+
+# Automated testing
+.pytest_cache/
+.hypothesis/
+
+# Code coverage
 .coverage
 .coverage.*
 htmlcov/
 coverage.xml
+coverage.json
+
+# Static analysis and formatting
 .ruff_cache/
+.mypy_cache/
+
+# ESINOS virtual disk and temporary disk images
+esinos.disk
+.esinos.disk.*.tmp
+
+# Build and distribution artifacts
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# IDE and editor configurations
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Logs and temporary files
+*.log
+*.tmp
+*.bak
+
+# Operating system files
+.DS_Store
+Thumbs.db
+Desktop.ini
