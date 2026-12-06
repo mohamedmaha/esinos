@@ -1,7 +1,21 @@
+
+# ============================================================
+# ESINOS — Development Dependencies
+# ============================================================
+
+# Runtime dependencies
 -r requirements.txt
 
-iniconfig==2.3.1
-packaging==26.3
-pluggy==1.7.0
-Pygments==2.21.0
+# Automated testing
 pytest==9.2.0
+
+# Code coverage
+coverage
+pytest-cov
+
+# Static analysis and code formatting
+ruff
+
+# Dependency security auditing
+pip-audit
+
