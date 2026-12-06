@@ -1,28 +1,56 @@
+
+"""Plain-text process result tables for ESINOS.
+
+This module formats individual CPU scheduling results into
+a readable table with automatically sized columns.
+
+Process identifiers are left-aligned, while timing metrics
+are right-aligned to facilitate numerical comparisons.
+
+All displayed metrics are obtained from validated scheduling
+results without recalculating or modifying them.
+"""
+
+from collections.abc import Sequence
+
 from esinos.scheduling.models.summary import SchedulingSummary
 
 
 def render_process_table(summary: SchedulingSummary) -> str:
-    """
-    Render a table of individual scheduling results.
+    """Render individual scheduling results as a plain-text table.
 
-    The first column is left-aligned.
-    Numeric columns are right-aligned.
-    """
+    Column widths adapt to the headers and displayed values.
+    Process identifiers are left-aligned, and all timing
+    metrics are right-aligned.
 
+    Processes are displayed in the order provided by the summary.
+
+    Args:
+        summary: A validated scheduling summary.
+
+    Returns:
+        A formatted multiline table containing process results.
+
+    Raises:
+        TypeError: If summary is not a SchedulingSummary.
+    """
     if not isinstance(summary, SchedulingSummary):
         raise TypeError("summary must be a SchedulingSummary")
 
-    # Step 1: Define table headers
     headers = (
-        "PID", "AT", "BT", "ST",
-        "CT", "WT", "TAT", "RT",
+        "PID",
+        "AT",
+        "BT",
+        "ST",
+        "CT",
+        "WT",
+        "TAT",
+        "RT",
     )
 
-    # Step 2: Extract process results
-    rows = []
-
-    for result in summary.results:
-        rows.append((
+    # Extract recorded process parameters and scheduling metrics.
+    rows = [
+        (
             result.pid,
             str(result.process.arrival_time),
             str(result.process.burst_time),
@@ -31,46 +59,43 @@ def render_process_table(summary: SchedulingSummary) -> str:
             str(result.waiting_time),
             str(result.turnaround_time),
             str(result.response_time),
-        ))
+        )
+        for result in summary.results
+    ]
 
-    # Step 3: Calculate column widths
+    # Size each column according to its longest displayed value.
     widths = [
         max(
             len(header),
-            max(len(row[i]) for row in rows),
+            max(len(row[index]) for row in rows),
         )
-        for i, header in enumerate(headers)
+        for index, header in enumerate(headers)
     ]
 
-    # Step 4: Build horizontal separators
     separator = "+" + "+".join(
         "-" * (width + 2)
         for width in widths
     ) + "+"
 
-    # Step 5: Format a table row
-    def format_row(values):
-        cells = []
-
-        for i, value in enumerate(values):
-            if i == 0:
-                cells.append(value.ljust(widths[i]))
-            else:
-                cells.append(value.rjust(widths[i]))
+    def format_row(values: Sequence[str]) -> str:
+        """Align process identifiers and numerical values."""
+        cells = [
+            value.ljust(widths[index])
+            if index == 0
+            else value.rjust(widths[index])
+            for index, value in enumerate(values)
+        ]
 
         return "| " + " | ".join(cells) + " |"
 
-    # Step 6: Assemble the table
+    # Assemble the complete table without altering result order.
     lines = [
         "PROCESS RESULTS",
         separator,
         format_row(headers),
         separator,
+        *(format_row(row) for row in rows),
+        separator,
     ]
-
-    for row in rows:
-        lines.append(format_row(row))
-
-    lines.append(separator)
 
     return "\n".join(lines)
