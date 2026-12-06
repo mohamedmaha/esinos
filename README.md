@@ -225,28 +225,34 @@ ESINOS/
 | [Development Log](docs/development/DEVLOG.md) | Development history |
 | [Test Plan](docs/testing/TEST_PLAN.md) | Validation strategy |
 
+
 ## 🎓 About
 
-ESINOS is an individual academic project developed
-as part of an Operating Systems course.
+ESINOS is a collaborative academic project developed by
+**KernelX**, a team of three Computer Engineering students
+at the International University of Rabat (UIR), as part
+of an Operating Systems course.
 
-It is an educational simulator, not a bootable
-operating system or a replacement for a real kernel.
+It is an educational simulator, not a bootable operating
+system or a replacement for a real kernel.
 
-**Mohamed Maha**  
-Computer Engineering Student  
-International University of Rabat — UIR
+### 👥 Meet KernelX
+
+| Team Members |
+| :--- |
+| Mohamed Maha |
+| Solaimane EZ-ZAKY |
+| Mohamed Amine Khyar |
+
+**International University of Rabat — UIR**  
+Computer Engineering · Operating Systems
 
 ---
 
 <div align="center">
 
-### ⚡ ESINOS
+**KERNELX × ESINOS**
 
-**Learn by building. Understand by simulating.**
-
-Made with Python and curiosity.
-
-⭐ If you find this project interesting, consider starring it.
+*Learn by building. Understand by simulating.*
 
 </div>
