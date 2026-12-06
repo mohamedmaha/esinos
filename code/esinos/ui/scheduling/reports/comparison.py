@@ -1,42 +1,95 @@
+
+"""Plain-text FCFS and SJF performance comparison for ESINOS.
+
+This module compares two scheduling summaries generated
+from an identical process workload.
+
+The comparison includes aggregate performance metrics,
+process execution orders, and average waiting time improvement.
+
+All scheduling decisions and individual process metrics
+remain delegated to the CPU scheduling engine.
+"""
+
 from esinos.scheduling.models.summary import SchedulingSummary
+
+
+# ============================================================
+# WORKLOAD VALIDATION
+# ============================================================
+
+
+def _workload(
+    summary: SchedulingSummary,
+) -> dict[str, tuple[int, int, int]]:
+    """Return the original process configuration indexed by PID.
+
+    Each process is identified by its arrival time, burst
+    duration, and priority.
+
+    Dictionary comparison makes workload validation independent
+    of the order in which processes completed execution.
+    """
+    return {
+        result.pid: (
+            result.process.arrival_time,
+            result.process.burst_time,
+            result.process.priority,
+        )
+        for result in summary.results
+    }
+
+
+# ============================================================
+# FCFS AND SJF PERFORMANCE COMPARISON
+# ============================================================
 
 
 def render_scheduling_comparison(
     fcfs: SchedulingSummary,
     sjf: SchedulingSummary,
 ) -> str:
-    """Compare FCFS and SJF scheduling summaries."""
+    """Compare FCFS and SJF scheduling performance.
 
-    # Step 1: Validate input types
+    Both summaries must represent the same process workload.
+
+    The report includes aggregate metrics, execution orders,
+    and waiting time improvement relative to FCFS.
+
+    A zero FCFS waiting time produces an undefined percentage
+    improvement, represented as N/A.
+
+    Args:
+        fcfs: Validated FCFS scheduling summary.
+        sjf: Validated SJF scheduling summary.
+
+    Returns:
+        A formatted multiline comparison report.
+
+    Raises:
+        TypeError: If either argument is not a SchedulingSummary.
+        ValueError: If the workloads are different.
+    """
     if not isinstance(fcfs, SchedulingSummary):
         raise TypeError("fcfs must be a SchedulingSummary")
 
     if not isinstance(sjf, SchedulingSummary):
         raise TypeError("sjf must be a SchedulingSummary")
 
-    # Step 2: Check that both algorithms used
-    # exactly the same processes
-    def workload(summary):
-        return {
-            result.pid: (
-                result.process.arrival_time,
-                result.process.burst_time,
-                result.process.priority,
-            )
-            for result in summary.results
-        }
-
-    if workload(fcfs) != workload(sjf):
+    if _workload(fcfs) != _workload(sjf):
         raise ValueError(
             "FCFS and SJF must use identical workloads"
         )
 
-    # Step 3: Prepare metric rows
-    metrics = [
+    # Reuse waiting time values throughout the comparison.
+    fcfs_waiting = fcfs.average_waiting_time
+    sjf_waiting = sjf.average_waiting_time
+
+    metrics = (
         (
             "Average WT",
-            f"{fcfs.average_waiting_time:.2f}",
-            f"{sjf.average_waiting_time:.2f}",
+            f"{fcfs_waiting:.2f}",
+            f"{sjf_waiting:.2f}",
         ),
         (
             "Average TAT",
@@ -68,21 +121,17 @@ def render_scheduling_comparison(
             str(fcfs.makespan),
             str(sjf.makespan),
         ),
-    ]
-
-    # Step 4: Calculate average waiting time improvement
-    difference = (
-        fcfs.average_waiting_time
-        - sjf.average_waiting_time
     )
 
-    if fcfs.average_waiting_time == 0:
-        improvement = "N/A"
-    else:
-        percentage = (
-            difference / fcfs.average_waiting_time * 100
-        )
-        improvement = f"{percentage:.2f}%"
+    # Positive differences indicate lower waiting time with SJF.
+    difference = fcfs_waiting - sjf_waiting
+
+    # Percentage improvement is undefined for a zero baseline.
+    improvement = (
+        "N/A"
+        if fcfs_waiting == 0
+        else f"{difference / fcfs_waiting * 100:.2f}%"
+    )
 
     if difference > 0:
         best = "SJF"
@@ -91,7 +140,7 @@ def render_scheduling_comparison(
     else:
         best = "Tie"
 
-    # Step 5: Build execution orders
+    # Preserve the execution order recorded in each summary.
     fcfs_order = " -> ".join(
         result.pid for result in fcfs.results
     )
@@ -100,20 +149,15 @@ def render_scheduling_comparison(
         result.pid for result in sjf.results
     )
 
-    # Step 6: Build the comparison table
     lines = [
         "FCFS VS SJF COMPARISON",
         "=" * 49,
         f"{'METRIC':<25}{'FCFS':>12}{'SJF':>12}",
         "-" * 49,
-    ]
-
-    for name, fcfs_value, sjf_value in metrics:
-        lines.append(
+        *(
             f"{name:<25}{fcfs_value:>12}{sjf_value:>12}"
-        )
-
-    lines.extend([
+            for name, fcfs_value, sjf_value in metrics
+        ),
         "=" * 49,
         "",
         "EXECUTION ORDER",
@@ -124,6 +168,6 @@ def render_scheduling_comparison(
         f"Average WT difference (FCFS - SJF): {difference:+.2f}",
         f"Average WT improvement with SJF: {improvement}",
         f"Best average WT: {best}",
-    ])
+    ]
 
     return "\n".join(lines)
