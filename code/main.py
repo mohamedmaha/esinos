@@ -1,38 +1,133 @@
 
+"""Main application entry point for ESINOS.
+
+ESINOS is an educational operating system simulator providing:
+
+    - CPU scheduling algorithms and performance comparisons.
+    - Contiguous memory allocation.
+    - Paging and logical-to-physical address translation.
+    - Page replacement algorithms.
+    - Virtual memory and demand paging.
+    - Translation Lookaside Buffer management.
+    - Effective Access Time analysis.
+    - Inode-based file system simulation.
+
+The application supports interactive terminal laboratories
+and command-line demonstrations.
+
+This module coordinates application execution. Simulation
+logic remains delegated to the corresponding subsystem engines.
+"""
+
 import argparse
+from collections.abc import Iterable
 
-from esinos.scheduling.models.process import Process
 from esinos.scheduling.algorithms.fcfs import schedule_fcfs
-from esinos.scheduling.algorithms.sjf import schedule_sjf
-from esinos.scheduling.algorithms.rr import schedule_rr
 from esinos.scheduling.algorithms.priority import schedule_priority
+from esinos.scheduling.algorithms.rr import schedule_rr
+from esinos.scheduling.algorithms.sjf import schedule_sjf
+from esinos.scheduling.models.process import Process
+from esinos.scheduling.models.result import GanttSegment, ProcessResult
 from esinos.scheduling.models.summary import SchedulingSummary
-
-from esinos.ui.scheduling.reports.report import render_scheduling_report
-from esinos.ui.scheduling.reports.comparison import render_scheduling_comparison
-from esinos.ui.scheduling.reports.comparison_three import render_three_way_comparison
-from esinos.ui.scheduling.menus.custom_scheduling import run_custom_scheduling
-
+from esinos.ui.common.feedback import emit_feedback as _esinos_feedback
+from esinos.ui.common.prompts import read_prompt as _esinos_prompt
+from esinos.ui.filesystem.filesystem_menu import run_filesystem_menu
+from esinos.ui.memory.menus.eat_menu import run_eat_menu
 from esinos.ui.memory.menus.memory_menu import run_memory_menu
 from esinos.ui.memory.menus.paging_menu import run_paging_menu
 from esinos.ui.memory.menus.replacement_menu import run_replacement_menu
-from esinos.ui.memory.menus.virtual_memory_menu import run_virtual_memory_menu
 from esinos.ui.memory.menus.tlb_menu import run_tlb_menu
-from esinos.ui.memory.menus.eat_menu import run_eat_menu
-from esinos.ui.filesystem.filesystem_menu import run_filesystem_menu
+from esinos.ui.memory.menus.virtual_memory_menu import run_virtual_memory_menu
+from esinos.ui.scheduling.menus.custom_scheduling import run_custom_scheduling
+from esinos.ui.scheduling.reports.comparison import (
+    render_scheduling_comparison,
+)
+from esinos.ui.scheduling.reports.comparison_three import (
+    render_three_way_comparison,
+)
+from esinos.ui.scheduling.reports.report import render_scheduling_report
 
-from esinos.ui.common.prompts import read_prompt as _esinos_prompt
 
-from esinos.ui.common.feedback import emit_feedback as _esinos_feedback
+# ============================================================
+# APPLICATION CONFIGURATION
+# ============================================================
+
+DEFAULT_RR_QUANTUM = 3
+DEFAULT_COMPARISON_QUANTUM = 2
+MAIN_MENU_WIDTH = 64
 
 
-# ==================================================
-# CPU SCHEDULING DEMONSTRATIONS
-# ==================================================
+# ============================================================
+# SHARED CPU DEMONSTRATION UTILITIES
+# ============================================================
+
+
+def _standard_workload() -> list[Process]:
+    """Create the reference workload for CPU demonstrations.
+
+    A fresh list is returned for each demonstration to keep
+    independent simulations isolated.
+    """
+    return [
+        Process("P1", 0, 5),
+        Process("P2", 1, 3),
+        Process("P3", 2, 1),
+    ]
+
+
+def _make_summary(
+    results: Iterable[ProcessResult],
+    gantt: Iterable[GanttSegment],
+) -> SchedulingSummary:
+    """Convert scheduling outputs into an immutable summary.
+
+    SchedulingSummary remains responsible for validating
+    the consistency of the results and execution timeline.
+    """
+    return SchedulingSummary(
+        results=tuple(results),
+        gantt=tuple(gantt),
+    )
+
+
+def _print_report(
+    report: str,
+    *,
+    heading: tuple[str, ...] = (),
+) -> None:
+    """Display a plain-text report with optional context lines.
+
+    Surrounding blank lines preserve the application's
+    historical terminal presentation.
+    """
+    print()
+
+    if heading:
+        for line in heading:
+            print(line)
+
+        print()
+
+    print(report)
+    print()
+
+
+# ============================================================
+# FCFS AND SJF DEMONSTRATIONS
+# ============================================================
+
 
 def run_scheduling_demo(algorithm: str) -> None:
-    """Run a CPU scheduling demonstration."""
+    """Run a standard FCFS or non-preemptive SJF demonstration.
 
+    Algorithm identifiers are normalized before selection.
+
+    Rich rendering is preferred when available. Otherwise,
+    the equivalent plain-text report is displayed.
+
+    Raises:
+        ValueError: If the algorithm is unsupported.
+    """
     schedulers = {
         "FCFS": schedule_fcfs,
         "SJF": schedule_sjf,
@@ -47,22 +142,11 @@ def run_scheduling_demo(algorithm: str) -> None:
             f"Unsupported scheduling algorithm: {algorithm}"
         )
 
-    processes = [
-        Process("P1", 0, 5),
-        Process("P2", 1, 3),
-        Process("P3", 2, 1),
-    ]
+    processes = _standard_workload()
 
-    results, gantt = scheduler(processes)
+    summary = _make_summary(*scheduler(processes))
 
-    summary = SchedulingSummary(
-        results=tuple(results),
-        gantt=tuple(gantt),
-    )
-
-    from esinos.ui.scheduling.reports.report import (
-        show_visual_report,
-    )
+    from esinos.ui.scheduling.reports.report import show_visual_report
 
     if show_visual_report(summary, algorithm):
         return
@@ -72,55 +156,34 @@ def run_scheduling_demo(algorithm: str) -> None:
         algorithm,
     )
 
-    print()
-
-    print(report)
-    print()
+    _print_report(report)
 
 
 def run_fcfs_demo() -> None:
-    """Run the FCFS demonstration."""
-
+    """Run the First Come First Served demonstration."""
     run_scheduling_demo("FCFS")
 
 
 def run_sjf_demo() -> None:
-    """Run the non-preemptive SJF demonstration."""
-
+    """Run the non-preemptive Shortest Job First demonstration."""
     run_scheduling_demo("SJF")
 
 
-# ==================================================
-# FCFS VS SJF COMPARISON
-# ==================================================
+# ============================================================
+# TWO-WAY SCHEDULING COMPARISON
+# ============================================================
+
 
 def run_comparison_demo() -> None:
-    """Compare FCFS and SJF on the same workload."""
+    """Compare FCFS and SJF using an identical process workload."""
+    processes = _standard_workload()
 
-    processes = [
-        Process("P1", 0, 5),
-        Process("P2", 1, 3),
-        Process("P3", 2, 1),
-    ]
-
-    # FCFS
-    fcfs_results, fcfs_gantt = schedule_fcfs(
-        processes
+    fcfs_summary = _make_summary(
+        *schedule_fcfs(processes)
     )
 
-    fcfs_summary = SchedulingSummary(
-        results=tuple(fcfs_results),
-        gantt=tuple(fcfs_gantt),
-    )
-
-    # SJF
-    sjf_results, sjf_gantt = schedule_sjf(
-        processes
-    )
-
-    sjf_summary = SchedulingSummary(
-        results=tuple(sjf_results),
-        gantt=tuple(sjf_gantt),
+    sjf_summary = _make_summary(
+        *schedule_sjf(processes)
     )
 
     report = render_scheduling_comparison(
@@ -128,39 +191,31 @@ def run_comparison_demo() -> None:
         sjf_summary,
     )
 
-    print()
-    print(report)
-    print()
+    _print_report(report)
 
 
-# ==================================================
+# ============================================================
 # ROUND ROBIN DEMONSTRATION
-# ==================================================
+# ============================================================
 
-def run_rr_demo(quantum: int = 3) -> None:
-    """Run a Round Robin demonstration."""
 
-    processes = [
-        Process("P1", 0, 5),
-        Process("P2", 1, 3),
-        Process("P3", 2, 1),
-    ]
+def run_rr_demo(
+    quantum: int = DEFAULT_RR_QUANTUM,
+) -> None:
+    """Run a Round Robin demonstration with a configurable quantum."""
+    processes = _standard_workload()
 
-    results, gantt = schedule_rr(
-        processes,
-        quantum,
+    summary = _make_summary(
+        *schedule_rr(processes, quantum)
     )
 
-    summary = SchedulingSummary(
-        results=tuple(results),
-        gantt=tuple(gantt),
-    )
+    from esinos.ui.scheduling.reports.report import show_visual_report
 
-    from esinos.ui.scheduling.reports.report import (
-        show_visual_report,
-    )
-
-    if show_visual_report(summary, "RR", quantum=quantum):
+    if show_visual_report(
+        summary,
+        "RR",
+        quantum=quantum,
+    ):
         return
 
     report = render_scheduling_report(
@@ -168,58 +223,37 @@ def run_rr_demo(quantum: int = 3) -> None:
         "RR",
     )
 
-    print()
-    print(f"Time quantum: {quantum}")
-    print()
-
-    print(report)
-    print()
+    _print_report(
+        report,
+        heading=(f"Time quantum: {quantum}",),
+    )
 
 
-# ==================================================
-# THREE-WAY CPU SCHEDULING COMPARISON
-# ==================================================
+# ============================================================
+# THREE-WAY SCHEDULING COMPARISON
+# ============================================================
+
 
 def run_three_way_comparison_demo(
-    quantum: int = 2,
+    quantum: int = DEFAULT_COMPARISON_QUANTUM,
 ) -> None:
-    """Compare FCFS, SJF and RR on the same workload."""
+    """Compare FCFS, SJF, and Round Robin on one workload.
 
-    processes = [
-        Process("P1", 0, 5),
-        Process("P2", 1, 3),
-        Process("P3", 2, 1),
-    ]
+    This demonstration preserves the historical --compare-all
+    command-line behavior.
+    """
+    processes = _standard_workload()
 
-    # FCFS
-    fcfs_results, fcfs_gantt = schedule_fcfs(
-        processes
+    fcfs_summary = _make_summary(
+        *schedule_fcfs(processes)
     )
 
-    fcfs_summary = SchedulingSummary(
-        results=tuple(fcfs_results),
-        gantt=tuple(fcfs_gantt),
+    sjf_summary = _make_summary(
+        *schedule_sjf(processes)
     )
 
-    # SJF
-    sjf_results, sjf_gantt = schedule_sjf(
-        processes
-    )
-
-    sjf_summary = SchedulingSummary(
-        results=tuple(sjf_results),
-        gantt=tuple(sjf_gantt),
-    )
-
-    # Round Robin
-    rr_results, rr_gantt = schedule_rr(
-        processes,
-        quantum,
-    )
-
-    rr_summary = SchedulingSummary(
-        results=tuple(rr_results),
-        gantt=tuple(rr_gantt),
+    rr_summary = _make_summary(
+        *schedule_rr(processes, quantum)
     )
 
     report = render_three_way_comparison(
@@ -229,18 +263,20 @@ def run_three_way_comparison_demo(
         quantum,
     )
 
-    print()
-    print(report)
-    print()
+    _print_report(report)
 
 
-# ==================================================
+# ============================================================
 # PRIORITY SCHEDULING DEMONSTRATION
-# ==================================================
+# ============================================================
+
 
 def run_priority_demo() -> None:
-    """Run non-preemptive Priority Scheduling demo."""
+    """Run the non-preemptive priority scheduling demonstration.
 
+    Lower numerical priority values represent higher
+    scheduling priorities.
+    """
     processes = [
         Process("P1", 0, 6, priority=3),
         Process("P2", 1, 2, priority=1),
@@ -248,18 +284,11 @@ def run_priority_demo() -> None:
         Process("P4", 4, 1, priority=1),
     ]
 
-    results, gantt = schedule_priority(
-        processes
+    summary = _make_summary(
+        *schedule_priority(processes)
     )
 
-    summary = SchedulingSummary(
-        results=tuple(results),
-        gantt=tuple(gantt),
-    )
-
-    from esinos.ui.scheduling.reports.report import (
-        show_visual_report,
-    )
+    from esinos.ui.scheduling.reports.report import show_visual_report
 
     if show_visual_report(summary, "PRIORITY"):
         return
@@ -269,24 +298,31 @@ def run_priority_demo() -> None:
         "PRIORITY",
     )
 
-    print()
-    print("Priority Scheduling (Non-Preemptive)")
-    print("Priority rule: lower number = higher priority")
-    print()
+    _print_report(
+        report,
+        heading=(
+            "Priority Scheduling (Non-Preemptive)",
+            "Priority rule: lower number = higher priority",
+        ),
+    )
 
-    print(report)
-    print()
 
+# ============================================================
+# FOUR-WAY SCHEDULING COMPARISON
+# ============================================================
 
-# ==================================================
-# UNIFIED ESINOS MAIN MENU
-# ==================================================
 
 def run_four_way_comparison_demo(
-    quantum: int = 2,
+    quantum: int = DEFAULT_COMPARISON_QUANTUM,
 ) -> None:
-    """Compare all four CPU scheduling algorithms."""
+    """Compare all four CPU scheduling algorithms.
 
+    Every algorithm receives the same process workload.
+    The visual comparison uses a shared execution time scale.
+
+    The original plain-text comparison remains available
+    when interactive rendering is unsupported.
+    """
     from esinos.ui.scheduling.reports.comparison_four import (
         render_four_way_comparison,
     )
@@ -298,30 +334,16 @@ def run_four_way_comparison_demo(
         Process("P4", 4, 1, priority=4),
     ]
 
-    fcfs_results, fcfs_gantt = schedule_fcfs(processes)
-    sjf_results, sjf_gantt = schedule_sjf(processes)
-    rr_results, rr_gantt = schedule_rr(processes, quantum)
-    priority_results, priority_gantt = schedule_priority(processes)
+    # Preserve the original algorithm execution order.
+    fcfs_run = schedule_fcfs(processes)
+    sjf_run = schedule_sjf(processes)
+    rr_run = schedule_rr(processes, quantum)
+    priority_run = schedule_priority(processes)
 
-    fcfs_summary = SchedulingSummary(
-        results=tuple(fcfs_results),
-        gantt=tuple(fcfs_gantt),
-    )
-
-    sjf_summary = SchedulingSummary(
-        results=tuple(sjf_results),
-        gantt=tuple(sjf_gantt),
-    )
-
-    rr_summary = SchedulingSummary(
-        results=tuple(rr_results),
-        gantt=tuple(rr_gantt),
-    )
-
-    priority_summary = SchedulingSummary(
-        results=tuple(priority_results),
-        gantt=tuple(priority_gantt),
-    )
+    fcfs_summary = _make_summary(*fcfs_run)
+    sjf_summary = _make_summary(*sjf_run)
+    rr_summary = _make_summary(*rr_run)
+    priority_summary = _make_summary(*priority_run)
 
     from esinos.ui.scheduling.reports.comparison_four import (
         show_visual_comparison,
@@ -344,55 +366,143 @@ def run_four_way_comparison_demo(
         quantum,
     )
 
+    _print_report(report)
+
+
+# ============================================================
+# PLAIN-TEXT MAIN MENU
+# ============================================================
+
+
+def _show_plain_main_menu() -> None:
+    """Display the complete main menu without Rich formatting.
+
+    This fallback supports redirected output, non-interactive
+    terminals, and environments without visual capabilities.
+    """
+    separator = "=" * MAIN_MENU_WIDTH
+
     print()
-    print(report)
-    print()
+    print(separator)
+    print("                         E S I N O S")
+    print("          EDUCATIONAL OPERATING SYSTEM SIMULATOR")
+    print("                    ESINOS - OS Simulator")
+    print(separator)
+
+    print("\nMAIN MENU")
+
+    print("\nCPU SCHEDULING")
+    print("[1] FCFS Scheduling")
+    print("[2] SJF Scheduling")
+    print("[3] Round Robin Scheduling")
+    print("[4] Priority Scheduling")
+    print("[5] Compare All Algorithms")
+    print("[6] Custom CPU Scheduling")
+
+    print("\nMEMORY MANAGEMENT")
+    print("[7] Memory Management")
+    print("[8] Paging & Address Translation")
+    print("[9] Page Replacement")
+    print("[10] Virtual Memory")
+    print("[11] TLB Management")
+    print("[12] Effective Access Time")
+
+    print("\nFILE SYSTEM")
+    print("[13] Inode-Based File System")
+
+    print("\n[0] Exit")
+    print(separator)
+
+
+# ============================================================
+# MAIN MENU QUANTUM INPUT
+# ============================================================
+
+
+def _read_menu_quantum(choice: str) -> int | None:
+    """Read the quantum for an RR or comparison demonstration.
+
+    An empty response selects the corresponding default.
+
+    Invalid values display a warning and return None,
+    allowing the caller to return to the main menu.
+
+    Input interruptions propagate to the main menu controller.
+    """
+    if choice == "3":
+        default = DEFAULT_RR_QUANTUM
+        prompt = f"RR quantum [default {default}]: "
+
+    else:
+        default = DEFAULT_COMPARISON_QUANTUM
+        prompt = f"Comparison RR quantum [default {default}]: "
+
+    raw = _esinos_prompt(
+        input,
+        print,
+        "brand",
+        prompt,
+    ).strip()
+
+    try:
+        quantum = int(raw) if raw else default
+
+        if quantum <= 0:
+            raise ValueError
+
+    except ValueError:
+        _esinos_feedback(
+            input,
+            print,
+            "warning",
+            "Invalid quantum. Enter a positive integer.",
+        )
+        return None
+
+    return quantum
+
+
+# ============================================================
+# INTERACTIVE MAIN MENU CONTROLLER
+# ============================================================
 
 
 def run_menu() -> int:
-    """Display the interactive ESINOS main menu."""
+    """Run the unified interactive ESINOS application menu.
 
+    The menu coordinates CPU scheduling, memory management,
+    and file system laboratories.
+
+    Each laboratory returns control to the main menu when
+    its interactive session ends.
+
+    Explicit exit, EOF, and keyboard interruption during
+    input or laboratory execution return exit status zero.
+    """
     while True:
         from esinos.ui.common.main_menu import show_main_menu
+
         if not show_main_menu():
-            print()
-            print("=" * 64)
-            print("                         E S I N O S")
-            print("          EDUCATIONAL OPERATING SYSTEM SIMULATOR")
-            print("                    ESINOS - OS Simulator")
-            print("=" * 64)
-
-            print("\nMAIN MENU")
-
-            print("\nCPU SCHEDULING")
-            print("[1] FCFS Scheduling")
-            print("[2] SJF Scheduling")
-            print("[3] Round Robin Scheduling")
-            print("[4] Priority Scheduling")
-            print("[5] Compare All Algorithms")
-            print("[6] Custom CPU Scheduling")
-
-            print("\nMEMORY MANAGEMENT")
-            print("[7] Memory Management")
-            print("[8] Paging & Address Translation")
-            print("[9] Page Replacement")
-            print("[10] Virtual Memory")
-            print("[11] TLB Management")
-            print("[12] Effective Access Time")
-
-            print("\nFILE SYSTEM")
-            print("[13] Inode-Based File System")
-
-            print("\n[0] Exit")
-            print("=" * 64)
+            _show_plain_main_menu()
 
         try:
-            choice = _esinos_prompt(input, print, 'brand', "Select an option: ").strip()
+            choice = _esinos_prompt(
+                input,
+                print,
+                "brand",
+                "Select an option: ",
+            ).strip()
 
             if choice == "0":
-                _esinos_feedback(input, print, 'info', "Exiting ESINOS.")
+                _esinos_feedback(
+                    input,
+                    print,
+                    "info",
+                    "Exiting ESINOS.",
+                )
                 return 0
 
+            # CPU scheduling demonstrations.
             elif choice == "1":
                 run_fcfs_demo()
 
@@ -400,34 +510,14 @@ def run_menu() -> int:
                 run_sjf_demo()
 
             elif choice in ("3", "5"):
-                default = 3 if choice == "3" else 2
+                quantum = _read_menu_quantum(choice)
 
-                prompt = (
-                    "RR quantum [default 3]: "
-                    if choice == "3"
-                    else "Comparison RR quantum [default 2]: "
-                )
-
-                quantum_text = _esinos_prompt(input, print, 'brand', prompt).strip()
-
-                try:
-                    quantum = (
-                        int(quantum_text)
-                        if quantum_text
-                        else default
-                    )
-
-                    if quantum <= 0:
-                        raise ValueError
-
-                except ValueError:
-                    _esinos_feedback(input, print, 'warning',
-                        "Invalid quantum. Enter a positive integer."
-                    )
+                if quantum is None:
                     continue
 
                 if choice == "3":
                     run_rr_demo(quantum)
+
                 else:
                     run_four_way_comparison_demo(quantum)
 
@@ -437,6 +527,7 @@ def run_menu() -> int:
             elif choice == "6":
                 run_custom_scheduling()
 
+            # Memory management laboratories.
             elif choice == "7":
                 run_memory_menu()
 
@@ -455,31 +546,46 @@ def run_menu() -> int:
             elif choice == "12":
                 run_eat_menu()
 
+            # Persistent inode-based file system.
             elif choice == "13":
                 run_filesystem_menu()
 
             else:
-                _esinos_feedback(input, print, 'warning', "Invalid option. Please try again.")
+                _esinos_feedback(
+                    input,
+                    print,
+                    "warning",
+                    "Invalid option. Please try again.",
+                )
 
         except (EOFError, KeyboardInterrupt):
-            _esinos_feedback(input, print, 'info', "\nExiting ESINOS.")
+            _esinos_feedback(
+                input,
+                print,
+                "info",
+                "\nExiting ESINOS.",
+            )
             return 0
 
 
-# ==================================================
-# COMMAND-LINE INTERFACE
-# ==================================================
+# ============================================================
+# COMMAND-LINE ARGUMENT CONFIGURATION
+# ============================================================
 
-def main() -> int:
-    """ESINOS application entry point."""
 
+def _build_parser() -> argparse.ArgumentParser:
+    """Configure the supported ESINOS command-line arguments.
+
+    Demonstration flags are mutually exclusive.
+
+    Historical argument names, registration order, and help
+    messages are preserved for backward compatibility.
+    """
     parser = argparse.ArgumentParser(
         description="ESINOS - Educational OS Simulator"
     )
 
-    demo_group = (
-        parser.add_mutually_exclusive_group()
-    )
+    demo_group = parser.add_mutually_exclusive_group()
 
     demo_group.add_argument(
         "--demo-priority",
@@ -524,86 +630,86 @@ def main() -> int:
         help="Positive RR quantum for demo or comparison",
     )
 
+    return parser
+
+
+# ============================================================
+# COMMAND-LINE EXECUTION CONTROLLER
+# ============================================================
+
+
+def main() -> int:
+    """Execute the requested ESINOS application mode.
+
+    Command-line demonstrations execute directly without
+    opening the interactive main menu.
+
+    When no demonstration flag is supplied, the application
+    starts in interactive mode.
+
+    Returns:
+        The application exit status.
+    """
+    parser = _build_parser()
     args = parser.parse_args()
 
-    # ==========================================
-    # VALIDATE QUANTUM USAGE
-    # ==========================================
-
+    # Validate the quantum before executing any demonstration.
     if args.quantum is not None:
-
-        if not (
-            args.demo_rr
-            or args.compare_all
-        ):
-
+        if not (args.demo_rr or args.compare_all):
             parser.error(
                 "--quantum requires --demo-rr or --compare-all"
             )
 
         if args.quantum <= 0:
-
             parser.error(
                 "--quantum must be a positive integer"
             )
 
-    # ==========================================
-    # DISPATCH EXECUTION MODES
-    # ==========================================
-
+    # Execute the requested non-interactive demonstration.
     if args.demo_fcfs:
-
         run_fcfs_demo()
         return 0
 
     if args.demo_sjf:
-
         run_sjf_demo()
         return 0
 
     if args.compare_fcfs_sjf:
-
         run_comparison_demo()
         return 0
 
     if args.demo_rr:
-
         quantum = (
             args.quantum
             if args.quantum is not None
-            else 3
+            else DEFAULT_RR_QUANTUM
         )
 
         run_rr_demo(quantum)
         return 0
 
     if args.compare_all:
-
         quantum = (
             args.quantum
             if args.quantum is not None
-            else 2
+            else DEFAULT_COMPARISON_QUANTUM
         )
 
-        run_three_way_comparison_demo(
-            quantum
-        )
-
+        run_three_way_comparison_demo(quantum)
         return 0
 
     if args.demo_priority:
-
         run_priority_demo()
         return 0
 
-    # Default execution mode
+    # Interactive mode is the default execution mode.
     return run_menu()
 
 
-# ==================================================
+# ============================================================
 # APPLICATION ENTRY POINT
-# ==================================================
+# ============================================================
+
 
 if __name__ == "__main__":
-
     raise SystemExit(main())
