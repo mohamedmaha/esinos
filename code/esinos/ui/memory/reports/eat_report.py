@@ -1,78 +1,206 @@
 
-from esinos.memory.performance.effective_access_time import EATResult
+"""Effective Access Time visualization and reporting for ESINOS.
+
+This module provides plain-text and Rich-based reports for
+theoretical and simulation-based memory latency analysis.
+
+Available reports include:
+
+    - Effective access time analysis.
+    - Average latency contributions.
+    - Individual memory access costs.
+    - TLB break-even analysis.
+    - No-TLB, FIFO, and LRU performance comparisons.
+    - Responsive laboratory navigation.
+
+All mathematical performance results remain delegated to the
+EAT engine. Reporting operations do not modify simulation data.
+
+Latency values are expressed in nanoseconds.
+Probabilities are represented as fractions between zero and one.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+from typing import TYPE_CHECKING
+
+from rich import box
+from rich.console import Group, RenderableType
+from rich.constrain import Constrain
+from rich.panel import Panel
+from rich.table import Table
+from rich.text import Text
 
 from esinos.memory.performance.eat_integration import evaluate_tlb_eat
-
+from esinos.memory.performance.effective_access_time import EATResult
 from esinos.memory.tlb.tlb_simulation import TLBSimulationResult
+from esinos.ui.common.layout import metric_strip
+from esinos.ui.common.messages import status_message
+from esinos.ui.common.navigation import breadcrumb, section_title
+from esinos.ui.memory.reports.tlb_report import render_tlb_comparison
 
-from esinos.ui.memory.reports.tlb_report import (
-    render_tlb_comparison,
-)
+if TYPE_CHECKING:
+    from esinos.ui.memory.menus.eat_menu import (
+        LatencyConfiguration,
+        MemoryConfiguration,
+    )
+
+
+# ============================================================
+# VISUAL CONFIGURATION
+# ============================================================
+
+MAX_RENDER_WIDTH = 112
+MAX_LATENCY_BAR_WIDTH = 72
+MAX_PROBABILITY_BAR_WIDTH = 60
+
+LOOKUP_COLOR = "#C084FC"
+MEMORY_COLOR = "#60A5FA"
+FAULT_COLOR = "#F87171"
+BASELINE_COLOR = "#94A3B8"
+GAIN_COLOR = "#2DD4BF"
+
+LatencySegment = tuple[str, float, str]
+
+
+# ============================================================
+# SHARED REPORT UTILITIES
+# ============================================================
+
+
+def _ns(value: float) -> str:
+    """Format a latency value in nanoseconds.
+
+    Scientific notation or significant-digit formatting is
+    used for extremely large or small nonzero values to
+    preserve readability and meaningful precision.
+    """
+    magnitude = abs(value)
+
+    if magnitude >= 1e7 or 0 < magnitude < 0.01:
+        return f"{value:.6g} ns"
+
+    return f"{value:.2f} ns"
+
+
+def _outcome(result: EATResult) -> tuple[str, str]:
+    """Return the performance outcome and its semantic style."""
+    if result.saved_time_ns > 0:
+        return "IMPROVEMENT", "success"
+
+    if result.saved_time_ns < 0:
+        return "SLOWDOWN", "error"
+
+    return "BREAK-EVEN", "warning"
+
+
+def _scaled_cells(
+    value: float,
+    total: float,
+    width: int,
+) -> int:
+    """Convert a proportional value into terminal cells.
+
+    The result is bounded to the available chart width.
+    Non-positive totals produce an empty segment.
+    """
+    if total <= 0:
+        return 0
+
+    return max(
+        0,
+        min(width, round(value / total * width)),
+    )
+
+
+def _latency_bar_width(width: int) -> int:
+    """Return the available width for latency charts."""
+    return max(
+        1,
+        min(MAX_LATENCY_BAR_WIDTH, width - 4),
+    )
+
+
+def latency_contributions(
+    result: EATResult,
+) -> tuple[LatencySegment, ...]:
+    """Return the three average latency contributions.
+
+    The EAT model combines:
+
+        - TLB lookup latency.
+        - Average physical memory access latency.
+        - Average additional page fault penalty.
+
+    Their sum corresponds to the effective access time
+    with a TLB, subject to floating-point precision.
+    """
+    return (
+        (
+            "TLB lookup",
+            result.tlb_lookup_ns,
+            LOOKUP_COLOR,
+        ),
+        (
+            "Memory accesses",
+            (2 - result.tlb_hit_rate) * result.memory_access_ns,
+            MEMORY_COLOR,
+        ),
+        (
+            "Page fault penalty",
+            result.average_fault_penalty_ns,
+            FAULT_COLOR,
+        ),
+    )
+
+
+# ============================================================
+# PLAIN-TEXT EFFECTIVE ACCESS TIME REPORT
+# ============================================================
 
 
 def render_eat_report(result: EATResult) -> str:
-    """Render a detailed effective access time report."""
+    """Render a complete effective access time report.
 
+    The report includes latency configuration, probabilities,
+    individual access costs, average contributions, performance
+    statistics, and mathematical model assumptions.
+
+    Raises:
+        TypeError: If result is not an EATResult instance.
+    """
     if not isinstance(result, EATResult):
+        raise TypeError("result must be an EATResult")
 
-        raise TypeError(
-            "result must be an EATResult"
-        )
+    status, _ = _outcome(result)
 
-    # Determine the performance outcome
-    if result.saved_time_ns > 0:
-
-        status = "IMPROVEMENT"
-
-    elif result.saved_time_ns < 0:
-
-        status = "SLOWDOWN"
-
-    else:
-
-        status = "BREAK-EVEN"
-
-    # Average latency contributions
-    lookup_contribution = result.tlb_lookup_ns
-
-    memory_contribution = (
-        (2 - result.tlb_hit_rate)
-        * result.memory_access_ns
-    )
-
-    fault_contribution = (
-        result.average_fault_penalty_ns
-    )
+    lookup, memory, fault = latency_contributions(result)
 
     lines = [
         "ESINOS | EFFECTIVE ACCESS TIME REPORT",
         "=" * 72,
-
         "",
         "LATENCY CONFIGURATION",
         f"Memory Access Time: {result.memory_access_ns:.2f} ns",
         f"TLB Lookup Time: {result.tlb_lookup_ns:.2f} ns",
         f"Page Fault Penalty: {result.page_fault_penalty_ns:.2f} ns",
-
         "",
         "ACCESS PROBABILITIES",
         f"TLB Hit Rate: {result.tlb_hit_rate:.2%}",
         f"TLB Miss Rate: {result.tlb_miss_rate:.2%}",
         f"Resident Page Miss Rate: {result.resident_page_miss_rate:.2%}",
         f"Page Fault Rate: {result.page_fault_rate:.2%}",
-
         "",
         "INDIVIDUAL ACCESS COSTS",
         f"TLB Hit Cost: {result.tlb_hit_cost_ns:.2f} ns",
         f"TLB Miss Cost: {result.tlb_miss_cost_ns:.2f} ns",
         f"Page Fault Cost: {result.page_fault_cost_ns:.2f} ns",
-
         "",
         "AVERAGE LATENCY BREAKDOWN",
-        f"TLB Contribution: {lookup_contribution:.2f} ns",
-        f"Memory Contribution: {memory_contribution:.2f} ns",
-        f"Fault Contribution: {fault_contribution:.2f} ns",
-
+        f"TLB Contribution: {lookup[1]:.2f} ns",
+        f"Memory Contribution: {memory[1]:.2f} ns",
+        f"Fault Contribution: {fault[1]:.2f} ns",
         "",
         "PERFORMANCE ANALYSIS",
         f"EAT without TLB: {result.eat_without_tlb_ns:.2f} ns",
@@ -81,7 +209,6 @@ def render_eat_report(result: EATResult) -> str:
         f"Latency Reduction: {result.latency_reduction:.2f}%",
         f"Speedup: {result.speedup:.4f}x",
         f"Performance Status: {status}",
-
         "",
         "MODEL ASSUMPTIONS",
         "- Single-level page table",
@@ -94,6 +221,134 @@ def render_eat_report(result: EATResult) -> str:
     return "\n".join(lines)
 
 
+# ============================================================
+# SHARED COMPARISON UTILITIES
+# ============================================================
+
+
+def _evaluate_comparison(
+    fifo: TLBSimulationResult,
+    lru: TLBSimulationResult,
+    *,
+    memory_access_ns: float,
+    tlb_lookup_ns: float,
+    page_fault_penalty_ns: float,
+) -> tuple[EATResult, EATResult]:
+    """Evaluate both TLB policies using identical latency parameters."""
+    latencies = {
+        "memory_access_ns": memory_access_ns,
+        "tlb_lookup_ns": tlb_lookup_ns,
+        "page_fault_penalty_ns": page_fault_penalty_ns,
+    }
+
+    return (
+        evaluate_tlb_eat(fifo, **latencies),
+        evaluate_tlb_eat(lru, **latencies),
+    )
+
+
+def _comparison_gains(
+    fifo: EATResult,
+    lru: EATResult,
+) -> dict[str, float]:
+    """Return the stable saved-time value for each configuration."""
+    return {
+        "No TLB": 0.0,
+        "TLB FIFO": fifo.saved_time_ns,
+        "TLB LRU": lru.saved_time_ns,
+    }
+
+
+def _comparison_summary(
+    fifo: EATResult,
+    lru: EATResult,
+    gains: dict[str, float],
+) -> tuple[tuple[str, ...], float, float]:
+    """Return the winning configurations, minimum EAT, and best gain.
+
+    Winners are selected using stable saved-time values instead
+    of subtracting potentially large effective access times.
+
+    Every configuration tied for the maximum gain is preserved.
+    """
+    maximum_saved = max(gains.values())
+
+    winners = tuple(
+        name
+        for name, gain in gains.items()
+        if gain == maximum_saved
+    )
+
+    minimum_eat = min(
+        fifo.eat_without_tlb_ns,
+        fifo.eat_with_tlb_ns,
+        lru.eat_with_tlb_ns,
+    )
+
+    return winners, minimum_eat, maximum_saved
+
+
+def _comparison_rows(
+    fifo: EATResult,
+    lru: EATResult,
+    *,
+    visual: bool = False,
+) -> tuple[tuple[str, str, str, str], ...]:
+    """Build the shared performance comparison metrics.
+
+    The historical plain-text formatting and adaptive visual
+    formatting are preserved independently.
+    """
+    def format_ns(value: float) -> str:
+        if visual:
+            return _ns(value)
+
+        return f"{value:.2f} ns"
+
+    return (
+        (
+            "Effective Access Time",
+            format_ns(fifo.eat_without_tlb_ns),
+            format_ns(fifo.eat_with_tlb_ns),
+            format_ns(lru.eat_with_tlb_ns),
+        ),
+        (
+            "TLB Hit Rate",
+            "-" if visual else "N/A",
+            f"{fifo.tlb_hit_rate:.2%}",
+            f"{lru.tlb_hit_rate:.2%}",
+        ),
+        (
+            "Page Fault Rate",
+            f"{fifo.page_fault_rate:.2%}",
+            f"{fifo.page_fault_rate:.2%}",
+            f"{lru.page_fault_rate:.2%}",
+        ),
+        (
+            "Saved Time",
+            format_ns(0),
+            format_ns(fifo.saved_time_ns),
+            format_ns(lru.saved_time_ns),
+        ),
+        (
+            "Latency Reduction",
+            "0.00%",
+            f"{fifo.latency_reduction:.2f}%",
+            f"{lru.latency_reduction:.2f}%",
+        ),
+        (
+            "Speedup",
+            "1.0000x",
+            f"{fifo.speedup:.4f}x",
+            f"{lru.speedup:.4f}x",
+        ),
+    )
+
+
+# ============================================================
+# PLAIN-TEXT PERFORMANCE COMPARISON
+# ============================================================
+
 
 def render_eat_comparison(
     fifo: TLBSimulationResult,
@@ -103,76 +358,40 @@ def render_eat_comparison(
     tlb_lookup_ns: float,
     page_fault_penalty_ns: float = 0.0,
 ) -> str:
-    """Compare EAT without TLB and with FIFO or LRU."""
+    """Compare EAT without a TLB and with FIFO or LRU policies.
 
-    tlb_report = render_tlb_comparison(
+    The original TLB comparison validates the workloads and
+    provides the detailed cache performance report.
+
+    The same RAM workload is used for all three configurations.
+    """
+    tlb_report = render_tlb_comparison(fifo, lru)
+
+    fifo_eat, lru_eat = _evaluate_comparison(
         fifo,
         lru,
-    )
-
-    fifo_eat = evaluate_tlb_eat(
-        fifo,
         memory_access_ns=memory_access_ns,
         tlb_lookup_ns=tlb_lookup_ns,
         page_fault_penalty_ns=page_fault_penalty_ns,
     )
 
-    lru_eat = evaluate_tlb_eat(
-        lru,
-        memory_access_ns=memory_access_ns,
-        tlb_lookup_ns=tlb_lookup_ns,
-        page_fault_penalty_ns=page_fault_penalty_ns,
-    )
-
-    baseline = fifo_eat.eat_without_tlb_ns
-
+    # Preserve the original validation order in plain-text mode.
     if fifo.memory.page_faults != lru.memory.page_faults:
-
         raise ValueError(
             "simulations have inconsistent RAM statistics"
         )
 
-    # Each configuration contains:
-    # (name, effective access time, saved time)
+    gains = _comparison_gains(fifo_eat, lru_eat)
 
-    configurations = (
-        (
-            "No TLB",
-            baseline,
-            0.0,
-        ),
-        (
-            "TLB FIFO",
-            fifo_eat.eat_with_tlb_ns,
-            fifo_eat.saved_time_ns,
-        ),
-        (
-            "TLB LRU",
-            lru_eat.eat_with_tlb_ns,
-            lru_eat.saved_time_ns,
-        ),
-    )
-
-    maximum_saved = max(
-        saved
-        for _, _, saved in configurations
-    )
-
-    minimum_eat = min(
-        value
-        for _, value, _ in configurations
-    )
-
-    best = " / ".join(
-        name
-        for name, _, saved in configurations
-        if saved == maximum_saved
+    winners, minimum_eat, maximum_saved = _comparison_summary(
+        fifo_eat,
+        lru_eat,
+        gains,
     )
 
     lines = [
         "ESINOS | EAT PERFORMANCE COMPARISON",
         "=" * 84,
-
         "",
         "SIMULATION CONFIGURATION",
         f"RAM Strategy: {fifo.memory.strategy}",
@@ -180,60 +399,22 @@ def render_eat_comparison(
         f"TLB Capacity: {fifo.tlb_capacity}",
         f"Total Accesses: {fifo.total_accesses}",
         f"Page Faults: {fifo.memory.page_faults}",
-
         "",
         "LATENCY CONFIGURATION",
         f"Memory Access Time: {fifo_eat.memory_access_ns:.2f} ns",
         f"TLB Lookup Time: {fifo_eat.tlb_lookup_ns:.2f} ns",
         f"Page Fault Penalty: {fifo_eat.page_fault_penalty_ns:.2f} ns",
-
         "",
         "PERFORMANCE COMPARISON",
-        f"{'Metric':<25} | {'No TLB':>14} | {'TLB FIFO':>14} | {'TLB LRU':>14}",
+        f"{'Metric':<25} | {'No TLB':>14} | "
+        f"{'TLB FIFO':>14} | {'TLB LRU':>14}",
         "-" * 84,
     ]
 
-    metrics = [
-        (
-            "Effective Access Time",
-            f"{baseline:.2f} ns",
-            f"{fifo_eat.eat_with_tlb_ns:.2f} ns",
-            f"{lru_eat.eat_with_tlb_ns:.2f} ns",
-        ),
-        (
-            "TLB Hit Rate",
-            "N/A",
-            f"{fifo_eat.tlb_hit_rate:.2%}",
-            f"{lru_eat.tlb_hit_rate:.2%}",
-        ),
-        (
-            "Page Fault Rate",
-            f"{fifo_eat.page_fault_rate:.2%}",
-            f"{fifo_eat.page_fault_rate:.2%}",
-            f"{lru_eat.page_fault_rate:.2%}",
-        ),
-        (
-            "Saved Time",
-            "0.00 ns",
-            f"{fifo_eat.saved_time_ns:.2f} ns",
-            f"{lru_eat.saved_time_ns:.2f} ns",
-        ),
-        (
-            "Latency Reduction",
-            "0.00%",
-            f"{fifo_eat.latency_reduction:.2f}%",
-            f"{lru_eat.latency_reduction:.2f}%",
-        ),
-        (
-            "Speedup",
-            "1.0000x",
-            f"{fifo_eat.speedup:.4f}x",
-            f"{lru_eat.speedup:.4f}x",
-        ),
-    ]
-
-    for name, first, second, third in metrics:
-
+    for name, first, second, third in _comparison_rows(
+        fifo_eat,
+        lru_eat,
+    ):
         lines.append(
             f"{name:<25} | "
             f"{first:>14} | "
@@ -241,52 +422,32 @@ def render_eat_comparison(
             f"{third:>14}"
         )
 
-    lines.extend([
-        "",
-        "BEST CONFIGURATION",
-        f"Best configuration: {best}",
-        f"Minimum EAT: {minimum_eat:.2f} ns",
-        f"Maximum saved time: {maximum_saved:.2f} ns",
-
-        "",
-        "Note: Lower EAT is better.",
-        "The no-TLB baseline uses the same RAM workload.",
-        "All latency values are simulated.",
-
-        "",
-        tlb_report,
-    ])
+    lines.extend(
+        [
+            "",
+            "BEST CONFIGURATION",
+            "Best configuration: " + " / ".join(winners),
+            f"Minimum EAT: {minimum_eat:.2f} ns",
+            f"Maximum saved time: {maximum_saved:.2f} ns",
+            "",
+            "Note: Lower EAT is better.",
+            "The no-TLB baseline uses the same RAM workload.",
+            "All latency values are simulated.",
+            "",
+            tlb_report,
+        ]
+    )
 
     return "\n".join(lines)
 
 
-
-from rich import box
-from rich.console import Group
-from rich.constrain import Constrain
-from rich.panel import Panel
-from rich.table import Table
-from rich.text import Text
-
-from esinos.ui.common.layout import metric_strip
-
-from esinos.ui.common.navigation import (
-    breadcrumb,
-    section_title,
-)
-
-from esinos.ui.common.messages import status_message
+# ============================================================
+# SHARED VISUAL COMPONENTS
+# ============================================================
 
 
-LOOKUP_COLOR = "#C084FC"
-MEMORY_COLOR = "#60A5FA"
-FAULT_COLOR = "#F87171"
-BASELINE_COLOR = "#94A3B8"
-GAIN_COLOR = "#2DD4BF"
-
-
-def _eat_table(*headers):
-
+def _eat_table(*headers: str) -> Table:
+    """Create a centered technical data table."""
     table = Table(
         box=box.MINIMAL,
         expand=True,
@@ -305,8 +466,12 @@ def _eat_table(*headers):
     return table
 
 
-def _eat_header(title, subtitle, context):
-
+def _eat_header(
+    title: str,
+    subtitle: str,
+    context: str,
+) -> Group:
+    """Build a consistent memory performance report header."""
     return Group(
         breadcrumb("Memory Management", context),
         Text(""),
@@ -315,45 +480,39 @@ def _eat_header(title, subtitle, context):
     )
 
 
-def _ns(value):
+def _proportional_bar(
+    filled: int,
+    width: int,
+    color: str,
+) -> Text:
+    """Build a proportional bar with a neutral unfilled region."""
+    bar = Text(no_wrap=True)
 
-    magnitude = abs(value)
+    bar.append("█" * filled, style=color)
 
-    if magnitude >= 1e7 or 0 < magnitude < 0.01:
-        return f"{value:.6g} ns"
-
-    return f"{value:.2f} ns"
-
-
-def _outcome(result):
-
-    if result.saved_time_ns > 0:
-        return "IMPROVEMENT", "success"
-
-    if result.saved_time_ns < 0:
-        return "SLOWDOWN", "error"
-
-    return "BREAK-EVEN", "warning"
-
-
-def _scaled_cells(value, total, width):
-
-    if total <= 0:
-        return 0
-
-    return max(
-        0,
-        min(width, round(value / total * width)),
+    bar.append(
+        "░" * (width - filled),
+        style="border",
     )
 
+    return bar
 
-# ==================================================
-# 3. LATENCY COMPARISON CHART
-# ==================================================
 
-def build_latency_chart(configurations, *, width=100):
-    """Render separated bars using one common scale."""
+# ============================================================
+# LATENCY COMPARISON CHART
+# ============================================================
 
+
+def build_latency_chart(
+    configurations: Iterable[LatencySegment],
+    *,
+    width: int = 100,
+) -> Group | Text:
+    """Render separate latency bars using a common scale.
+
+    The largest latency defines the chart's maximum scale.
+    Shorter bars represent lower effective access times.
+    """
     configurations = tuple(configurations)
 
     if not configurations:
@@ -363,34 +522,36 @@ def build_latency_chart(configurations, *, width=100):
         value for _, value, _ in configurations
     )
 
-    bar_width = max(1, min(72, width - 4))
+    bar_width = _latency_bar_width(width)
 
-    elements = []
+    elements: list[RenderableType] = []
 
     for label, value, color in configurations:
-
         if elements:
             elements.append(Text(""))
 
         heading = Text()
+
         heading.append(label, style=color)
         heading.append("  /  ", style="muted")
         heading.append(_ns(value), style=color)
 
         filled = _scaled_cells(
-            value, maximum, bar_width
+            value,
+            maximum,
+            bar_width,
         )
 
-        bar = Text(no_wrap=True)
-
-        bar.append("█" * filled, style=color)
-
-        bar.append(
-            "░" * (bar_width - filled),
-            style="border",
+        elements.extend(
+            [
+                heading,
+                _proportional_bar(
+                    filled,
+                    bar_width,
+                    color,
+                ),
+            ]
         )
-
-        elements.extend([heading, bar])
 
     elements.append(
         Text(
@@ -402,55 +563,44 @@ def build_latency_chart(configurations, *, width=100):
     return Group(*elements)
 
 
-# ==================================================
-# 4. EXACT LATENCY CONTRIBUTIONS
-# ==================================================
-
-def latency_contributions(result):
-
-    return (
-        (
-            "TLB lookup",
-            result.tlb_lookup_ns,
-            LOOKUP_COLOR,
-        ),
-        (
-            "Memory accesses",
-            (2 - result.tlb_hit_rate)
-            * result.memory_access_ns,
-            MEMORY_COLOR,
-        ),
-        (
-            "Page fault penalty",
-            result.average_fault_penalty_ns,
-            FAULT_COLOR,
-        ),
-    )
+# ============================================================
+# AVERAGE LATENCY BREAKDOWN
+# ============================================================
 
 
-def build_latency_breakdown(result, *, width=100):
+def build_latency_breakdown(
+    result: EATResult,
+    *,
+    width: int = 100,
+) -> Group:
+    """Display the average latency contributions and their shares.
 
+    Cumulative boundaries are used to reduce chart rounding
+    inconsistencies between consecutive segments.
+    """
     contributions = latency_contributions(result)
-
     total = result.eat_with_tlb_ns
 
-    bar_width = max(1, min(72, width - 4))
+    bar_width = _latency_bar_width(width)
 
     bar = Text(no_wrap=True)
 
     table = _eat_table(
-        "Component", "Average cost", "Share"
+        "Component",
+        "Average cost",
+        "Share",
     )
 
     cumulative = 0.0
     previous = 0
 
     for label, value, color in contributions:
-
         cumulative += value
 
         position = _scaled_cells(
-            cumulative, total, bar_width
+            cumulative,
+            total,
+            bar_width,
         )
 
         bar.append(
@@ -479,12 +629,17 @@ def build_latency_breakdown(result, *, width=100):
     )
 
 
-# ==================================================
-# 5. ACCESS PATH ANALYSIS
-# ==================================================
+# ============================================================
+# INDIVIDUAL ACCESS COSTS
+# ============================================================
 
-def build_access_costs(result):
 
+def build_access_costs(result: EATResult) -> Group:
+    """Display probabilities and costs for each memory access path.
+
+    The weighted costs correspond to the probability of each
+    access path multiplied by its individual latency.
+    """
     table = _eat_table(
         "Access path",
         "Probability",
@@ -514,7 +669,6 @@ def build_access_costs(result):
     )
 
     for label, probability, cost, style in paths:
-
         table.add_row(
             Text(label, style=style),
             Text(f"{probability:.2%}"),
@@ -535,19 +689,76 @@ def build_access_costs(result):
     )
 
 
-# ==================================================
-# 6. BREAK-EVEN ANALYSIS
-# ==================================================
+# ============================================================
+# PROBABILITY VISUALIZATION
+# ============================================================
 
-def build_break_even(result, *, width=100):
 
+def _probability_bar(
+    label: str,
+    probability: float,
+    color: str,
+    width: int,
+) -> Group:
+    """Display a probability on a common zero-to-one scale.
+
+    Values above one are explicitly identified as outside
+    the probability scale instead of being displayed as 100%.
+    """
+    heading = Text(
+        f"{label}: {probability:.2%}",
+        style=color,
+    )
+
+    if probability > 1:
+        return Group(
+            heading,
+            Text(
+                "Outside the 0-100% scale.",
+                style="warning",
+            ),
+        )
+
+    filled = _scaled_cells(
+        probability,
+        1,
+        width,
+    )
+
+    return Group(
+        heading,
+        _proportional_bar(
+            filled,
+            width,
+            color,
+        ),
+    )
+
+
+# ============================================================
+# BREAK-EVEN ANALYSIS
+# ============================================================
+
+
+def build_break_even(
+    result: EATResult,
+    *,
+    width: int = 100,
+) -> Group:
+    """Analyze the minimum TLB hit rate required for improvement.
+
+    The theoretical break-even threshold is t / m, where t
+    is the TLB lookup latency and m is the RAM access latency.
+
+    The maximum feasible TLB hit rate is constrained by
+    the page fault probability.
+    """
     threshold = (
         result.tlb_lookup_ns
         / result.memory_access_ns
     )
 
     current = result.tlb_hit_rate
-
     maximum = 1 - result.page_fault_rate
 
     status, style = _outcome(result)
@@ -577,48 +788,13 @@ def build_break_even(result, *, width=100):
         ),
     )
 
-    # All marks use one probability scale: 0 to 100%.
-
-    scale_width = max(10, min(60, width - 8))
-
-    def probability_bar(label, probability, color):
-
-        if probability > 1:
-
-            return Group(
-                Text(
-                    f"{label}: {probability:.2%}",
-                    style=color,
-                ),
-                Text(
-                    "Outside the 0-100% scale.",
-                    style="warning",
-                ),
-            )
-
-        filled = _scaled_cells(
-            probability, 1, scale_width
-        )
-
-        bar = Text(no_wrap=True)
-
-        bar.append("█" * filled, style=color)
-
-        bar.append(
-            "░" * (scale_width - filled),
-            style="border",
-        )
-
-        return Group(
-            Text(
-                f"{label}: {probability:.2%}",
-                style=color,
-            ),
-            bar,
-        )
+    # Both bars use the same probability scale.
+    scale_width = max(
+        10,
+        min(MAX_PROBABILITY_BAR_WIDTH, width - 8),
+    )
 
     if threshold > maximum:
-
         feasibility = status_message(
             "Break-even threshold is unreachable "
             "at the current page fault rate.",
@@ -626,7 +802,6 @@ def build_break_even(result, *, width=100):
         )
 
     elif threshold == maximum:
-
         feasibility = status_message(
             "Break-even is possible, "
             "but strict improvement is not.",
@@ -634,7 +809,6 @@ def build_break_even(result, *, width=100):
         )
 
     else:
-
         feasibility = Text(
             "Strict improvement requires h > t / m.",
             style="muted",
@@ -643,16 +817,18 @@ def build_break_even(result, *, width=100):
     return Group(
         table,
         Text(""),
-        probability_bar(
+        _probability_bar(
             "Required threshold",
             threshold,
             "warning",
+            scale_width,
         ),
         Text(""),
-        probability_bar(
+        _probability_bar(
             "Observed hit rate",
             current,
             style,
+            scale_width,
         ),
         Text(""),
         feasibility,
@@ -664,59 +840,17 @@ def build_break_even(result, *, width=100):
     )
 
 
-# ==================================================
-# 7. COMPLETE EAT DASHBOARD
-# ==================================================
+# ============================================================
+# MATHEMATICAL MODEL PANEL
+# ============================================================
 
-def build_visual_eat_report(
-    result,
-    *,
-    width=100,
-    simulation=None,
-):
 
-    if not isinstance(result, EATResult):
-        raise TypeError("Invalid EAT result.")
-
-    width = min(width, 112)
-
-    status, style = _outcome(result)
-
-    subtitle = "Theoretical latency model"
-
-    if simulation is not None:
-
-        subtitle = (
-            f"RAM {simulation.memory.strategy}"
-            f" / TLB {simulation.tlb_strategy}"
-            f" / {simulation.total_accesses} accesses"
-        )
-
-    configuration = metric_strip(
-        [
-            ("Memory Access", _ns(result.memory_access_ns)),
-            ("TLB Lookup", _ns(result.tlb_lookup_ns)),
-            (
-                "Fault Penalty",
-                _ns(result.page_fault_penalty_ns),
-            ),
-        ],
-        width=width,
-        accent="memory",
-    )
-
-    performance = metric_strip(
-        [
-            ("Without TLB", _ns(result.eat_without_tlb_ns)),
-            ("With TLB", _ns(result.eat_with_tlb_ns)),
-            ("Time Saved", _ns(result.saved_time_ns)),
-            ("Speedup", f"{result.speedup:.4f}x"),
-        ],
-        width=width,
-        accent=style,
-    )
-
-    formula = Panel(
+def _build_formula(
+    result: EATResult,
+    style: str,
+) -> Panel:
+    """Display the EAT formula and its numerical substitution."""
+    return Panel(
         Group(
             Text(
                 "EAT = t + (2 - h) * m + p * F",
@@ -744,7 +878,67 @@ def build_visual_eat_report(
         padding=(0, 1),
     )
 
-    elements = [
+
+# ============================================================
+# COMPLETE EFFECTIVE ACCESS TIME DASHBOARD
+# ============================================================
+
+
+def build_visual_eat_report(
+    result: EATResult,
+    *,
+    width: int = 100,
+    simulation: TLBSimulationResult | None = None,
+) -> Constrain:
+    """Build a complete responsive effective access time dashboard.
+
+    The report supports theoretical calculations and results
+    obtained from actual ESINOS memory simulations.
+
+    It includes performance metrics, comparative latency bars,
+    average latency contributions, access costs, the mathematical
+    model, break-even analysis, and model assumptions.
+    """
+    if not isinstance(result, EATResult):
+        raise TypeError("Invalid EAT result.")
+
+    width = min(width, MAX_RENDER_WIDTH)
+
+    status, style = _outcome(result)
+
+    subtitle = "Theoretical latency model"
+
+    if simulation is not None:
+        subtitle = (
+            f"RAM {simulation.memory.strategy}"
+            f" / TLB {simulation.tlb_strategy}"
+            f" / {simulation.total_accesses} accesses"
+        )
+
+    configuration = metric_strip(
+        [
+            ("Memory Access", _ns(result.memory_access_ns)),
+            ("TLB Lookup", _ns(result.tlb_lookup_ns)),
+            ("Fault Penalty", _ns(result.page_fault_penalty_ns)),
+        ],
+        width=width,
+        accent="memory",
+    )
+
+    performance = metric_strip(
+        [
+            ("Without TLB", _ns(result.eat_without_tlb_ns)),
+            ("With TLB", _ns(result.eat_with_tlb_ns)),
+            ("Time Saved", _ns(result.saved_time_ns)),
+            ("Speedup", f"{result.speedup:.4f}x"),
+        ],
+        width=width,
+        accent=style,
+    )
+
+    formula = _build_formula(result, style)
+
+    elements: list[RenderableType] = [
         _eat_header(
             "Effective Access Time Analytics",
             subtitle,
@@ -757,84 +951,90 @@ def build_visual_eat_report(
         Text(""),
     ]
 
+    # Include workload statistics for simulation-based reports.
     if simulation is not None:
+        elements.extend(
+            [
+                Text(
+                    f"TLB hits: {simulation.tlb_hits}"
+                    f" / Page faults: {simulation.memory.page_faults}",
+                    style="muted",
+                ),
+                Text(""),
+            ]
+        )
 
-        elements.extend([
+    elements.extend(
+        [
+            section_title(
+                "01 / LATENCY COMPARISON",
+                style="memory",
+            ),
+            build_latency_chart(
+                (
+                    (
+                        "Without TLB",
+                        result.eat_without_tlb_ns,
+                        BASELINE_COLOR,
+                    ),
+                    (
+                        "With TLB",
+                        result.eat_with_tlb_ns,
+                        GAIN_COLOR,
+                    ),
+                ),
+                width=width,
+            ),
+            Text(""),
             Text(
-                f"TLB hits: {simulation.tlb_hits}"
-                f" / Page faults: {simulation.memory.page_faults}",
+                f"Latency reduction: {result.latency_reduction:.2f}%",
+                style=style,
+            ),
+            Text(""),
+            section_title(
+                "02 / AVERAGE LATENCY BREAKDOWN",
+                style="memory",
+            ),
+            build_latency_breakdown(
+                result,
+                width=width,
+            ),
+            Text(""),
+            section_title(
+                "03 / INDIVIDUAL ACCESS COSTS",
+                style="memory",
+            ),
+            build_access_costs(result),
+            Text(""),
+            formula,
+            Text(""),
+            section_title(
+                "04 / BREAK-EVEN ANALYSIS",
+                style="memory",
+            ),
+            build_break_even(
+                result,
+                width=width,
+            ),
+            Text(""),
+            section_title(
+                "05 / MODEL ASSUMPTIONS",
+                style="memory",
+            ),
+            Text(
+                "Single-level page table\n"
+                "Sequential TLB and memory accesses\n"
+                "Constant latencies and additional fault penalty\n"
+                "Simulated rather than measured hardware latency",
                 style="muted",
             ),
             Text(""),
-        ])
-
-    elements.extend([
-        section_title(
-            "01 / LATENCY COMPARISON",
-            style="memory",
-        ),
-        build_latency_chart(
-            (
-                (
-                    "Without TLB",
-                    result.eat_without_tlb_ns,
-                    BASELINE_COLOR,
-                ),
-                (
-                    "With TLB",
-                    result.eat_with_tlb_ns,
-                    GAIN_COLOR,
-                ),
+            status_message(
+                f"{status} - Analysis completed.",
+                level=style,
             ),
-            width=width,
-        ),
-        Text(""),
-        Text(
-            f"Latency reduction: {result.latency_reduction:.2f}%",
-            style=style,
-        ),
-        Text(""),
-        section_title(
-            "02 / AVERAGE LATENCY BREAKDOWN",
-            style="memory",
-        ),
-        build_latency_breakdown(
-            result, width=width
-        ),
-        Text(""),
-        section_title(
-            "03 / INDIVIDUAL ACCESS COSTS",
-            style="memory",
-        ),
-        build_access_costs(result),
-        Text(""),
-        formula,
-        Text(""),
-        section_title(
-            "04 / BREAK-EVEN ANALYSIS",
-            style="memory",
-        ),
-        build_break_even(
-            result, width=width
-        ),
-        Text(""),
-        section_title(
-            "05 / MODEL ASSUMPTIONS",
-            style="memory",
-        ),
-        Text(
-            "Single-level page table\n"
-            "Sequential TLB and memory accesses\n"
-            "Constant latencies and additional fault penalty\n"
-            "Simulated rather than measured hardware latency",
-            style="muted",
-        ),
-        Text(""),
-        status_message(
-            f"{status} - Analysis completed.",
-            level=style,
-        ),
-    ])
+        ]
+    )
 
     return Constrain(
         Group(*elements),
@@ -842,162 +1042,188 @@ def build_visual_eat_report(
     )
 
 
-# ==================================================
-# 8. COMPARISON: NO TLB VS FIFO VS LRU
-# ==================================================
+# ============================================================
+# VISUAL COMPARISON VALIDATION
+# ============================================================
 
-def build_visual_eat_comparison(
-    fifo,
-    lru,
-    *,
-    memory_access_ns,
-    tlb_lookup_ns,
-    page_fault_penalty_ns=0.0,
-    width=100,
-):
 
-    # Apply the same workload constraints
-    # as the historical comparison.
+def _workload(
+    simulation: TLBSimulationResult,
+) -> tuple[str, int, int, int, int, tuple[int, ...]]:
+    """Return the parameters that identify a TLB workload."""
+    memory = simulation.memory
 
+    return (
+        memory.strategy,
+        memory.page_count,
+        memory.frame_count,
+        memory.page_size,
+        simulation.tlb_capacity,
+        tuple(
+            access.translation.logical_address
+            for access in memory.accesses
+        ),
+    )
+
+
+def _validate_visual_comparison(
+    fifo: TLBSimulationResult,
+    lru: TLBSimulationResult,
+) -> None:
+    """Validate FIFO and LRU simulations before visual comparison.
+
+    Both simulations must share the same workload and produce
+    consistent RAM page fault counts.
+
+    Historical visual comparison errors are preserved.
+    """
     for simulation in (fifo, lru):
-
         if not isinstance(simulation, TLBSimulationResult):
             raise TypeError("Invalid TLB simulation.")
 
     if (fifo.tlb_strategy, lru.tlb_strategy) != ("FIFO", "LRU"):
         raise ValueError("Expected FIFO and LRU results.")
 
-    def workload(simulation):
-
-        memory = simulation.memory
-
-        return (
-            memory.strategy,
-            memory.page_count,
-            memory.frame_count,
-            memory.page_size,
-            simulation.tlb_capacity,
-            tuple(
-                access.translation.logical_address
-                for access in memory.accesses
-            ),
-        )
-
-    if workload(fifo) != workload(lru):
+    if _workload(fifo) != _workload(lru):
         raise ValueError("Results must use the same workload.")
 
     if fifo.memory.page_faults != lru.memory.page_faults:
         raise ValueError("Inconsistent RAM statistics.")
 
-    latencies = {
-        "memory_access_ns": memory_access_ns,
-        "tlb_lookup_ns": tlb_lookup_ns,
-        "page_fault_penalty_ns": page_fault_penalty_ns,
-    }
 
-    # Use the existing mathematical engine.
+# ============================================================
+# PERFORMANCE COMPARISON MATRIX
+# ============================================================
 
-    f = evaluate_tlb_eat(fifo, **latencies)
-    l = evaluate_tlb_eat(lru, **latencies)
 
-    baseline = f.eat_without_tlb_ns
+def _build_comparison_table(
+    fifo: EATResult,
+    lru: EATResult,
+    gains: dict[str, float],
+    winners: tuple[str, ...],
+) -> Table:
+    """Build the visual performance matrix.
 
-    configurations = (
-        ("No TLB", baseline, BASELINE_COLOR),
-        ("TLB FIFO", f.eat_with_tlb_ns, MEMORY_COLOR),
-        ("TLB LRU", l.eat_with_tlb_ns, GAIN_COLOR),
-    )
-
-    # Compare stable saved-time values instead of
-    # subtracting two potentially large latencies.
-
-    gains = {
-        "No TLB": 0.0,
-        "TLB FIFO": f.saved_time_ns,
-        "TLB LRU": l.saved_time_ns,
-    }
-
-    maximum_saved = max(gains.values())
-
-    winners = tuple(
-        name for name, gain in gains.items()
-        if gain == maximum_saved
-    )
-
-    minimum = min(
-        latency for _, latency, _ in configurations
-    )
-
+    Winning configurations are highlighted in green.
+    Configurations slower than the no-TLB baseline are
+    highlighted in red for performance-related metrics.
+    """
     table = _eat_table(
-        "Metric", "No TLB", "FIFO", "LRU"
-    )
-
-    rows = (
-        (
-            "Effective Access Time",
-            _ns(baseline),
-            _ns(f.eat_with_tlb_ns),
-            _ns(l.eat_with_tlb_ns),
-        ),
-        (
-            "TLB Hit Rate",
-            "-",
-            f"{f.tlb_hit_rate:.2%}",
-            f"{l.tlb_hit_rate:.2%}",
-        ),
-        (
-            "Page Fault Rate",
-            f"{f.page_fault_rate:.2%}",
-            f"{f.page_fault_rate:.2%}",
-            f"{l.page_fault_rate:.2%}",
-        ),
-        (
-            "Saved Time",
-            _ns(0),
-            _ns(f.saved_time_ns),
-            _ns(l.saved_time_ns),
-        ),
-        (
-            "Latency Reduction",
-            "0.00%",
-            f"{f.latency_reduction:.2f}%",
-            f"{l.latency_reduction:.2f}%",
-        ),
-        (
-            "Speedup",
-            "1.0000x",
-            f"{f.speedup:.4f}x",
-            f"{l.speedup:.4f}x",
-        ),
+        "Metric",
+        "No TLB",
+        "FIFO",
+        "LRU",
     )
 
     names = tuple(gains)
 
-    for label, *values in rows:
+    performance_metrics = (
+        "Effective Access Time",
+        "Saved Time",
+        "Latency Reduction",
+        "Speedup",
+    )
 
+    for label, *values in _comparison_rows(
+        fifo,
+        lru,
+        visual=True,
+    ):
         cells = [Text(label)]
 
-        for name, value in zip(names, values):
-
+        for name, value in zip(
+            names,
+            values,
+            strict=True,
+        ):
             style = ""
 
-            if label in (
-                "Effective Access Time",
-                "Saved Time",
-                "Latency Reduction",
-                "Speedup",
-            ):
-
+            if label in performance_metrics:
                 if name in winners:
                     style = "success"
+
                 elif gains[name] < 0:
                     style = "error"
 
-            cells.append(Text(value, style=style))
+            cells.append(
+                Text(value, style=style)
+            )
 
         table.add_row(*cells)
 
-    width = min(width, 112)
+    return table
+
+
+# ============================================================
+# COMPLETE EAT PERFORMANCE COMPARISON
+# ============================================================
+
+
+def build_visual_eat_comparison(
+    fifo: TLBSimulationResult,
+    lru: TLBSimulationResult,
+    *,
+    memory_access_ns: float,
+    tlb_lookup_ns: float,
+    page_fault_penalty_ns: float = 0.0,
+    width: int = 100,
+) -> Constrain:
+    """Compare no-TLB, FIFO, and LRU memory performance.
+
+    All configurations use the same RAM workload and latency
+    parameters. The comparison highlights the best effective
+    access time while preserving tied configurations.
+
+    FIFO and LRU latency breakdowns remain independently
+    available for detailed analysis.
+    """
+    _validate_visual_comparison(fifo, lru)
+
+    fifo_eat, lru_eat = _evaluate_comparison(
+        fifo,
+        lru,
+        memory_access_ns=memory_access_ns,
+        tlb_lookup_ns=tlb_lookup_ns,
+        page_fault_penalty_ns=page_fault_penalty_ns,
+    )
+
+    gains = _comparison_gains(
+        fifo_eat,
+        lru_eat,
+    )
+
+    winners, minimum, maximum_saved = _comparison_summary(
+        fifo_eat,
+        lru_eat,
+        gains,
+    )
+
+    configurations = (
+        (
+            "No TLB",
+            fifo_eat.eat_without_tlb_ns,
+            BASELINE_COLOR,
+        ),
+        (
+            "TLB FIFO",
+            fifo_eat.eat_with_tlb_ns,
+            MEMORY_COLOR,
+        ),
+        (
+            "TLB LRU",
+            lru_eat.eat_with_tlb_ns,
+            GAIN_COLOR,
+        ),
+    )
+
+    table = _build_comparison_table(
+        fifo_eat,
+        lru_eat,
+        gains,
+        winners,
+    )
+
+    width = min(width, MAX_RENDER_WIDTH)
 
     return Constrain(
         Group(
@@ -1061,14 +1287,20 @@ def build_visual_eat_comparison(
                 "04 / FIFO LATENCY BREAKDOWN",
                 style="memory",
             ),
-            build_latency_breakdown(f, width=width),
+            build_latency_breakdown(
+                fifo_eat,
+                width=width,
+            ),
             Text(""),
             Text(""),
             section_title(
                 "05 / LRU LATENCY BREAKDOWN",
                 style="memory",
             ),
-            build_latency_breakdown(l, width=width),
+            build_latency_breakdown(
+                lru_eat,
+                width=width,
+            ),
             Text(""),
             Text(
                 "The no-TLB baseline uses the same RAM workload.",
@@ -1083,15 +1315,26 @@ def build_visual_eat_comparison(
     )
 
 
-# ==================================================
-# 9. EAT NAVIGATION DASHBOARD
-# ==================================================
+# ============================================================
+# EAT LABORATORY NAVIGATION
+# ============================================================
 
-def build_eat_navigation(memory, latencies, *, width=100):
 
-    width = min(width, 112)
+def build_eat_navigation(
+    memory: MemoryConfiguration | None,
+    latencies: LatencyConfiguration,
+    *,
+    width: int = 100,
+) -> Constrain:
+    """Build the memory performance laboratory navigation dashboard.
 
-    elements = [
+    Latency parameters are always displayed.
+    Memory configuration is displayed only after a simulation
+    workload has been configured.
+    """
+    width = min(width, MAX_RENDER_WIDTH)
+
+    elements: list[RenderableType] = [
         _eat_header(
             "Memory Performance Laboratory",
             "Theoretical and simulation-based latency analysis",
@@ -1124,7 +1367,6 @@ def build_eat_navigation(memory, latencies, *, width=100):
     ]
 
     if memory is None:
-
         elements.append(
             Text(
                 "Memory configuration not set. "
@@ -1134,29 +1376,30 @@ def build_eat_navigation(memory, latencies, *, width=100):
         )
 
     else:
-
-        elements.extend([
-            metric_strip(
-                [
-                    ("Pages", memory["page_count"]),
-                    ("Frames", memory["frame_count"]),
-                    ("TLB Capacity", memory["tlb_capacity"]),
-                    ("RAM Strategy", memory["ram_strategy"]),
-                ],
-                width=width,
-                accent="memory",
-            ),
-            Text(
-                f"Page size: {memory['page_size']} B"
-                f" / Accesses: {len(memory['addresses'])}",
-                style="muted",
-            ),
-            Text(
-                "Addresses: "
-                + " ".join(map(str, memory["addresses"])),
-                overflow="fold",
-            ),
-        ])
+        elements.extend(
+            [
+                metric_strip(
+                    [
+                        ("Pages", memory["page_count"]),
+                        ("Frames", memory["frame_count"]),
+                        ("TLB Capacity", memory["tlb_capacity"]),
+                        ("RAM Strategy", memory["ram_strategy"]),
+                    ],
+                    width=width,
+                    accent="memory",
+                ),
+                Text(
+                    f"Page size: {memory['page_size']} B"
+                    f" / Accesses: {len(memory['addresses'])}",
+                    style="muted",
+                ),
+                Text(
+                    "Addresses: "
+                    + " ".join(map(str, memory["addresses"])),
+                    overflow="fold",
+                ),
+            ]
+        )
 
     menu = Table.grid(
         expand=True,
@@ -1178,7 +1421,6 @@ def build_eat_navigation(memory, latencies, *, width=100):
     )
 
     for number, label in operations:
-
         menu.add_row(
             Text(
                 f"[{number}]",
@@ -1187,20 +1429,22 @@ def build_eat_navigation(memory, latencies, *, width=100):
             Text(label),
         )
 
-    elements.extend([
-        Text(""),
-        Panel(
-            menu,
-            title=Text(
-                "PERFORMANCE OPERATIONS",
-                style="memory",
+    elements.extend(
+        [
+            Text(""),
+            Panel(
+                menu,
+                title=Text(
+                    "PERFORMANCE OPERATIONS",
+                    style="memory",
+                ),
+                title_align="left",
+                border_style="border",
+                box=box.ROUNDED,
+                padding=(0, 1),
             ),
-            title_align="left",
-            border_style="border",
-            box=box.ROUNDED,
-            padding=(0, 1),
-        ),
-    ])
+        ]
+    )
 
     return Constrain(
         Group(*elements),
