@@ -1,144 +1,124 @@
+
+"""Four-way CPU scheduling performance comparison for ESINOS.
+
+This module compares FCFS, SJF, Round Robin, and Priority
+Scheduling on an identical process workload.
+
+Two presentation modes are supported:
+
+    - Plain-text performance comparison reports.
+    - Responsive Rich dashboards with shared execution timelines.
+
+The visual comparison uses a common time scale, deterministic
+process colors, exact execution intervals, and aggregate
+performance indicators.
+
+All scheduling results remain unchanged during rendering.
+"""
+
+from collections.abc import Mapping, Sequence
+
+from rich import box
+from rich.cells import cell_len
+from rich.console import Group
+from rich.constrain import Constrain
+from rich.panel import Panel
+from rich.style import Style
+from rich.table import Table
+from rich.text import Text
+
 from esinos.scheduling.models.summary import SchedulingSummary
+from esinos.ui.common.layout import metric_strip
+from esinos.ui.common.messages import status_message
+from esinos.ui.common.navigation import breadcrumb, section_title
+from esinos.ui.scheduling.reports.gantt_visual import (
+    LABEL_COLOR,
+    safe_label,
+    scaled_position,
+    segment_color,
+    timeline_palette,
+)
 
 
-def render_four_way_comparison(
+# ============================================================
+# COMPARISON CONFIGURATION
+# ============================================================
+
+MAX_RENDER_WIDTH = 112
+MIN_INTERACTIVE_WIDTH = 48
+MIN_CHART_WIDTH = 12
+PRIORITY_LABEL_THRESHOLD = 72
+TIMELINE_PREFIX_WIDTH = 10
+
+IDLE_COLOR = "#94A3B8"
+
+COMPARISON_METRICS = (
+    ("Average WT", "average_waiting_time"),
+    ("Average TAT", "average_turnaround_time"),
+    ("Average RT", "average_response_time"),
+    ("CPU Util.", "cpu_utilization"),
+    ("Busy Time", "cpu_busy_time"),
+    ("Idle Time", "cpu_idle_time"),
+    ("Makespan", "makespan"),
+)
+
+PLAIN_METRIC_LABELS = {
+    "cpu_utilization": "CPU Utilization",
+    "cpu_busy_time": "CPU Busy Time",
+    "cpu_idle_time": "CPU Idle Time",
+}
+
+PERFORMANCE_INSIGHTS = (
+    ("Lowest waiting time", "average_waiting_time"),
+    ("Lowest turnaround", "average_turnaround_time"),
+    ("Fastest response", "average_response_time"),
+)
+
+SummaryMapping = Mapping[str, SchedulingSummary]
+
+
+# ============================================================
+# WORKLOAD VALIDATION
+# ============================================================
+
+
+def _workload(
+    summary: SchedulingSummary,
+) -> dict[str, tuple[int, int, int]]:
+    """Return the original process configuration indexed by PID.
+
+    Workload identity includes process identifiers, arrival
+    times, burst durations, and priorities.
+
+    Dictionary comparison is independent of execution order.
+    """
+    return {
+        result.pid: (
+            result.process.arrival_time,
+            result.process.burst_time,
+            result.process.priority,
+        )
+        for result in summary.results
+    }
+
+
+def _validated_summaries(
     fcfs: SchedulingSummary,
     sjf: SchedulingSummary,
     rr: SchedulingSummary,
     priority: SchedulingSummary,
     quantum: int,
-) -> str:
-    """Compare all four CPU scheduling algorithms."""
+) -> dict[str, SchedulingSummary]:
+    """Validate summaries, quantum, and shared workload identity.
 
-    summaries = _validated_summaries(
-        fcfs, sjf, rr, priority, quantum
-    )
+    The returned dictionary preserves the FCFS, SJF, RR,
+    and PRIORITY presentation order.
 
-    # Step 3: Build the metric table
-    metrics = [
-        ("Average WT", "average_waiting_time"),
-        ("Average TAT", "average_turnaround_time"),
-        ("Average RT", "average_response_time"),
-        ("CPU Utilization", "cpu_utilization"),
-        ("CPU Busy Time", "cpu_busy_time"),
-        ("CPU Idle Time", "cpu_idle_time"),
-        ("Makespan", "makespan"),
-    ]
-
-    rows = []
-
-    for label, attribute in metrics:
-        values = []
-
-        for summary in summaries.values():
-            value = getattr(summary, attribute)
-
-            if attribute == "cpu_utilization":
-                values.append(f"{value:.2f}%")
-
-            elif attribute.startswith("average_"):
-                values.append(f"{value:.2f}")
-
-            else:
-                values.append(str(value))
-
-        rows.append((label, *values))
-
-    # Step 4: Find the best average metrics
-    def best_algorithms(attribute):
-        values = {
-            name: getattr(summary, attribute)
-            for name, summary in summaries.items()
-        }
-
-        best_value = min(values.values())
-
-        winners = [
-            name
-            for name, value in values.items()
-            if value == best_value
-        ]
-
-        return " / ".join(winners)
-
-    # Step 5: Format the table
-    headers = (
-        "METRIC",
-        "FCFS",
-        "SJF",
-        f"RR(q={quantum})",
-        "PRIORITY",
-    )
-
-    widths = [
-        max(
-            [len(headers[i])]
-            + [len(row[i]) for row in rows]
-        )
-        for i in range(len(headers))
-    ]
-
-    def format_row(values):
-        cells = []
-
-        for i, value in enumerate(values):
-            if i == 0:
-                cells.append(value.ljust(widths[i]))
-            else:
-                cells.append(value.rjust(widths[i]))
-
-        return " | ".join(cells)
-
-    separator = "-+-".join(
-        "-" * width for width in widths
-    )
-
-    # Step 6: Show execution orders
-    def completion_order(summary):
-        return " -> ".join(
-            result.pid for result in summary.results
-        )
-
-    rr_timeline = " -> ".join(
-        f"{segment.label}[{segment.start}-{segment.end}]"
-        for segment in rr.gantt
-    )
-
-    # Step 7: Assemble the final report
-    lines = [
-        "ESINOS - FOUR-WAY SCHEDULING COMPARISON",
-        "=" * len(separator),
-        format_row(headers),
-        separator,
-    ]
-
-    for row in rows:
-        lines.append(format_row(row))
-
-    lines.extend([
-        "=" * len(separator),
-        "",
-        "EXECUTION ORDER",
-        f"FCFS: {completion_order(fcfs)}",
-        f"SJF: {completion_order(sjf)}",
-        f"PRIORITY: {completion_order(priority)}",
-        f"RR Gantt: {rr_timeline}",
-        "",
-        "PERFORMANCE ANALYSIS",
-        "Best average WT: "
-        + best_algorithms("average_waiting_time"),
-        "Best average TAT: "
-        + best_algorithms("average_turnaround_time"),
-        "Best average RT: "
-        + best_algorithms("average_response_time"),
-    ])
-
-    return "\n".join(lines)
-
-
-def _validated_summaries(fcfs, sjf, rr, priority, quantum):
-    """Validate the shared comparison workload."""
-
+    Raises:
+        TypeError: If a summary or quantum has an invalid type.
+        ValueError: If quantum is not positive or a workload
+            differs from the FCFS reference workload.
+    """
     summaries = {
         "FCFS": fcfs,
         "SJF": sjf,
@@ -146,7 +126,6 @@ def _validated_summaries(fcfs, sjf, rr, priority, quantum):
         "PRIORITY": priority,
     }
 
-    # Step 1: Validate summaries
     for name, summary in summaries.items():
         if not isinstance(summary, SchedulingSummary):
             raise TypeError(
@@ -159,21 +138,14 @@ def _validated_summaries(fcfs, sjf, rr, priority, quantum):
     if quantum <= 0:
         raise ValueError("quantum must be positive")
 
-    # Step 2: Validate identical workloads
-    def workload(summary):
-        return {
-            result.pid: (
-                result.process.arrival_time,
-                result.process.burst_time,
-                result.process.priority,
-            )
-            for result in summary.results
-        }
+    expected = _workload(fcfs)
 
-    expected = workload(fcfs)
-
+    # FCFS defines the reference workload.
     for name, summary in summaries.items():
-        if workload(summary) != expected:
+        if name == "FCFS":
+            continue
+
+        if _workload(summary) != expected:
             raise ValueError(
                 f"{name} has a different workload"
             )
@@ -181,21 +153,20 @@ def _validated_summaries(fcfs, sjf, rr, priority, quantum):
     return summaries
 
 
-
-COMPARISON_METRICS = (
-    ("Average WT", "average_waiting_time"),
-    ("Average TAT", "average_turnaround_time"),
-    ("Average RT", "average_response_time"),
-    ("CPU Util.", "cpu_utilization"),
-    ("Busy Time", "cpu_busy_time"),
-    ("Idle Time", "cpu_idle_time"),
-    ("Makespan", "makespan"),
-)
+# ============================================================
+# SHARED PERFORMANCE UTILITIES
+# ============================================================
 
 
-def comparison_winners(summaries, attribute):
-    """Return every algorithm sharing the lowest value."""
+def comparison_winners(
+    summaries: SummaryMapping,
+    attribute: str,
+) -> tuple[str, ...]:
+    """Return every algorithm sharing the lowest metric value.
 
+    Comparisons use unrounded values and preserve the original
+    algorithm order when multiple algorithms are tied.
+    """
     values = {
         name: getattr(summary, attribute)
         for name, summary in summaries.items()
@@ -204,43 +175,208 @@ def comparison_winners(summaries, attribute):
     minimum = min(values.values())
 
     return tuple(
-        name for name, value in values.items()
+        name
+        for name, value in values.items()
         if value == minimum
     )
 
 
-def build_comparison_bar(summary, total, width, palette):
-    """Draw an execution bar using a shared time scale."""
+def _format_metric(
+    summary: SchedulingSummary,
+    attribute: str,
+) -> str:
+    """Format one scheduling metric consistently across reports."""
+    value = getattr(summary, attribute)
 
-    from rich.cells import cell_len
-    from rich.style import Style
-    from rich.text import Text
+    if attribute == "cpu_utilization":
+        return f"{value:.2f}%"
 
-    from esinos.ui.scheduling.reports.gantt_visual import (
-        scaled_position,
-        segment_color,
-        safe_label,
-        LABEL_COLOR,
+    if attribute.startswith("average_"):
+        return f"{value:.2f}"
+
+    return str(value)
+
+
+def _format_row(
+    values: Sequence[str],
+    widths: Sequence[int],
+) -> str:
+    """Left-align metric labels and right-align numerical values."""
+    cells = [
+        value.ljust(width)
+        if index == 0
+        else value.rjust(width)
+        for index, (value, width) in enumerate(
+            zip(values, widths, strict=True)
+        )
+    ]
+
+    return " | ".join(cells)
+
+
+def _completion_order(summary: SchedulingSummary) -> str:
+    """Format process identifiers in their recorded result order."""
+    return " -> ".join(
+        result.pid for result in summary.results
     )
 
+
+# ============================================================
+# PLAIN-TEXT FOUR-WAY COMPARISON
+# ============================================================
+
+
+def render_four_way_comparison(
+    fcfs: SchedulingSummary,
+    sjf: SchedulingSummary,
+    rr: SchedulingSummary,
+    priority: SchedulingSummary,
+    quantum: int,
+) -> str:
+    """Render a complete plain-text scheduling comparison.
+
+    The report includes aggregate statistics, process execution
+    orders, the complete Round Robin timeline, and the best
+    algorithms for average waiting, turnaround, and response
+    times.
+
+    All four algorithms must use the same process workload.
+    """
+    summaries = _validated_summaries(
+        fcfs,
+        sjf,
+        rr,
+        priority,
+        quantum,
+    )
+
+    headers = (
+        "METRIC",
+        "FCFS",
+        "SJF",
+        f"RR(q={quantum})",
+        "PRIORITY",
+    )
+
+    # Preserve the longer metric labels of the plain-text report.
+    rows = [
+        (
+            PLAIN_METRIC_LABELS.get(attribute, label),
+            *(
+                _format_metric(summary, attribute)
+                for summary in summaries.values()
+            ),
+        )
+        for label, attribute in COMPARISON_METRICS
+    ]
+
+    widths = [
+        max(
+            len(header),
+            max(len(row[index]) for row in rows),
+        )
+        for index, header in enumerate(headers)
+    ]
+
+    separator = "-+-".join(
+        "-" * width for width in widths
+    )
+
+    border = "=" * len(separator)
+
+    # Round Robin may execute the same process several times.
+    rr_timeline = " -> ".join(
+        f"{segment.label}[{segment.start}-{segment.end}]"
+        for segment in rr.gantt
+    )
+
+    lines = [
+        "ESINOS - FOUR-WAY SCHEDULING COMPARISON",
+        border,
+        _format_row(headers, widths),
+        separator,
+        *(_format_row(row, widths) for row in rows),
+        border,
+        "",
+        "EXECUTION ORDER",
+        f"FCFS: {_completion_order(fcfs)}",
+        f"SJF: {_completion_order(sjf)}",
+        f"PRIORITY: {_completion_order(priority)}",
+        f"RR Gantt: {rr_timeline}",
+        "",
+        "PERFORMANCE ANALYSIS",
+        "Best average WT: "
+        + " / ".join(
+            comparison_winners(
+                summaries,
+                "average_waiting_time",
+            )
+        ),
+        "Best average TAT: "
+        + " / ".join(
+            comparison_winners(
+                summaries,
+                "average_turnaround_time",
+            )
+        ),
+        "Best average RT: "
+        + " / ".join(
+            comparison_winners(
+                summaries,
+                "average_response_time",
+            )
+        ),
+    ]
+
+    return "\n".join(lines)
+
+
+# ============================================================
+# SHARED-SCALE EXECUTION BAR
+# ============================================================
+
+
+def build_comparison_bar(
+    summary: SchedulingSummary,
+    total: int,
+    width: int,
+    palette: Mapping[str, str],
+) -> Text:
+    """Render a proportional execution bar on a shared time scale.
+
+    Each visible interval reserves one cell for its ending
+    separator.
+
+    Process labels are centered when sufficient space is
+    available, using Unicode-aware terminal cell widths.
+
+    Any remaining time after the algorithm's makespan is
+    displayed as neutral space.
+    """
     if total < summary.makespan:
         raise ValueError("Shared scale is too short.")
 
     if width < 1:
         raise ValueError("Width must be positive.")
 
-    bar = Text(no_wrap=True, overflow="crop")
+    bar = Text(
+        no_wrap=True,
+        overflow="crop",
+    )
 
     bar.append("│", style="muted")
 
     for segment in summary.gantt:
-
         start = scaled_position(
-            segment.start, total, width
+            segment.start,
+            total,
+            width,
         )
 
         end = scaled_position(
-            segment.end, total, width
+            segment.end,
+            total,
+            width,
         )
 
         length = end - start
@@ -248,6 +384,7 @@ def build_comparison_bar(summary, total, width, palette):
         if length <= 0:
             continue
 
+        # Reserve one cell for the next interval boundary.
         interior = length - 1
 
         color = segment_color(segment, palette)
@@ -262,7 +399,6 @@ def build_comparison_bar(summary, total, width, palette):
         label_width = cell_len(label)
 
         if label_width <= interior:
-
             left = (interior - label_width) // 2
             right = interior - left - label_width
 
@@ -272,14 +408,20 @@ def build_comparison_bar(summary, total, width, palette):
             )
 
         else:
-            bar.append(" " * interior, style=style)
+            bar.append(
+                " " * interior,
+                style=style,
+            )
 
         bar.append("│", style="muted")
 
     occupied = scaled_position(
-        summary.makespan, total, width
+        summary.makespan,
+        total,
+        width,
     )
 
+    # Preserve alignment when algorithms have different makespans.
     if occupied < width:
         bar.append(
             " " * (width - occupied),
@@ -289,21 +431,31 @@ def build_comparison_bar(summary, total, width, palette):
     return bar
 
 
-def build_shared_axis(total, width):
-    """Generate non-overlapping shared time labels."""
+# ============================================================
+# SHARED TIME AXIS
+# ============================================================
 
-    from rich.text import Text
 
-    from esinos.ui.scheduling.reports.gantt_visual import (
-        scaled_position,
-    )
+def build_shared_axis(
+    total: int,
+    width: int,
+) -> Text:
+    """Build a shared time axis with non-overlapping labels.
 
+    The initial and final timestamps are prioritized.
+
+    Intermediate timestamps are placed at quarter points
+    when sufficient display space is available.
+    """
     axis = [" "] * (width + 1)
 
     final = str(total)
 
     if len(final) + 2 > len(axis):
-        return Text(f"0 - {final}", style="muted")
+        return Text(
+            f"0 - {final}",
+            style="muted",
+        )
 
     axis[0] = "0"
 
@@ -312,24 +464,30 @@ def build_shared_axis(total, width):
 
     next_free = 2
 
-    for time in sorted({
-        total // 4,
-        total // 2,
-        (total * 3) // 4,
-    }):
+    quarter_points = sorted(
+        {
+            total // 4,
+            total // 2,
+            (total * 3) // 4,
+        }
+    )
 
+    for time in quarter_points:
         if not 0 < time < total:
             continue
 
         label = str(time)
 
         position = scaled_position(
-            time, total, width
+            time,
+            total,
+            width,
         )
 
         start = position - len(label) // 2
         end = start + len(label)
 
+        # Avoid overlapping neighboring timestamps.
         if start < next_free or end >= final_start:
             continue
 
@@ -345,92 +503,114 @@ def build_shared_axis(total, width):
     )
 
 
-def build_visual_comparison(
-    fcfs,
-    sjf,
-    rr,
-    priority,
-    quantum,
-    *,
-    width=100,
-):
-    """Build a complete four-algorithm CPU dashboard."""
+# ============================================================
+# TIMELINE LEGEND
+# ============================================================
 
-    from rich import box
-    from rich.console import Group
-    from rich.constrain import Constrain
-    from rich.panel import Panel
-    from rich.table import Table
-    from rich.text import Text
 
-    from esinos.ui.common.layout import metric_strip
+def _build_comparison_legend(
+    summaries: SummaryMapping,
+    palette: Mapping[str, str],
+) -> Text:
+    """Explain the shared process colors and idle intervals."""
+    legend = Text()
 
-    from esinos.ui.common.navigation import (
-        breadcrumb,
-        section_title,
-    )
+    for pid, color in palette.items():
+        legend.append("■ ", style=color)
+        legend.append(safe_label(pid), style=color)
+        legend.append("    ")
 
-    from esinos.ui.common.messages import status_message
-
-    from esinos.ui.scheduling.reports.gantt_visual import (
-        timeline_palette,
-        segment_color,
-        safe_label,
-        scaled_position,
-    )
-
-    summaries = _validated_summaries(
-        fcfs, sjf, rr, priority, quantum
-    )
-
-    width = min(width, 112)
-
-    total = max(
-        summary.makespan
+    if any(
+        summary.cpu_idle_time
         for summary in summaries.values()
+    ):
+        legend.append(
+            "■ IDLE",
+            style=IDLE_COLOR,
+        )
+
+    return legend
+
+
+# ============================================================
+# EXACT EXECUTION INTERVALS
+# ============================================================
+
+
+def _build_exact_timeline(
+    name: str,
+    summary: SchedulingSummary,
+    palette: Mapping[str, str],
+) -> Text:
+    """Display every execution interval with its exact timestamps.
+
+    Intervals remain available even when they cannot be
+    represented by the proportional execution bar.
+    """
+    exact = Text()
+
+    exact.append(
+        f"{name}: ",
+        style="cpu",
     )
 
-    palette = timeline_palette(fcfs)
+    for index, segment in enumerate(summary.gantt):
+        if index:
+            exact.append(" | ", style="muted")
 
-    # ----------------------------------------------
-    # SCREEN IDENTITY
-    # ----------------------------------------------
+        exact.append(
+            safe_label(segment.label),
+            style=segment_color(segment, palette),
+        )
 
-    header = Group(
-        breadcrumb("CPU Scheduling", "Comparison"),
-        Text(""),
-        Text("Scheduling Comparison", style="cpu"),
-        Text(
-            f"Identical workload / RR quantum: {quantum}",
-            style="muted",
-        ),
+        exact.append(
+            f" {segment.start}-{segment.end}"
+        )
+
+    return exact
+
+
+def _has_short_intervals(
+    summary: SchedulingSummary,
+    total: int,
+    width: int,
+) -> bool:
+    """Detect intervals with insufficient graphical resolution."""
+    return any(
+        scaled_position(segment.end, total, width)
+        - scaled_position(segment.start, total, width)
+        <= 1
+        for segment in summary.gantt
     )
 
-    overview = metric_strip(
-        [
-            ("Processes", fcfs.process_count),
-            ("Algorithms", len(summaries)),
-            ("Time horizon", f"{total} u"),
-        ],
-        width=width,
-        accent="cpu",
-    )
 
-    # ----------------------------------------------
-    # SHARED EXECUTION TIMELINES
-    # ----------------------------------------------
+# ============================================================
+# COMPLETE SHARED EXECUTION TIMELINES
+# ============================================================
 
-    prefix_width = 10
+
+def _build_execution_timelines(
+    summaries: SummaryMapping,
+    total: int,
+    palette: Mapping[str, str],
+    width: int,
+) -> Panel:
+    """Build the shared execution timeline comparison panel.
+
+    All algorithms use an identical time horizon and chart
+    width, allowing direct graphical comparison.
+
+    Exact execution intervals remain available at every width.
+    """
+    prefix_width = TIMELINE_PREFIX_WIDTH
 
     chart_width = width - 4 - prefix_width - 1
 
-    timeline_rows = []
+    timeline_rows: list[Text] = []
     small_intervals = False
 
-    if chart_width >= 12:
-
+    if chart_width >= MIN_CHART_WIDTH:
         for name, summary in summaries.items():
-
             row = Text(
                 f"{name:<{prefix_width}}",
                 style="cpu",
@@ -452,71 +632,44 @@ def build_visual_comparison(
 
             timeline_rows.append(row)
 
-            for segment in summary.gantt:
-
-                start = scaled_position(
-                    segment.start, total, chart_width
+            if not small_intervals:
+                small_intervals = _has_short_intervals(
+                    summary,
+                    total,
+                    chart_width,
                 )
-
-                end = scaled_position(
-                    segment.end, total, chart_width
-                )
-
-                if end - start <= 1:
-                    small_intervals = True
 
         axis = Text(" " * prefix_width)
 
         axis.append(
-            build_shared_axis(total, chart_width)
+            build_shared_axis(
+                total,
+                chart_width,
+            )
         )
 
-        timeline_rows.append(axis)
-
-        legend = Text()
-
-        for pid, color in palette.items():
-
-            legend.append("■ ", style=color)
-            legend.append(safe_label(pid), style=color)
-            legend.append("    ")
-
-        if any(
-            summary.cpu_idle_time
-            for summary in summaries.values()
-        ):
-            legend.append("■ IDLE", style="#94A3B8")
-
-        timeline_rows.extend([
-            Text(""),
-            legend,
-        ])
+        timeline_rows.extend(
+            [
+                axis,
+                Text(""),
+                _build_comparison_legend(
+                    summaries,
+                    palette,
+                ),
+            ]
+        )
 
     timeline_rows.append(Text(""))
 
-    # Exact intervals remain available at every width.
-
-    for name, summary in summaries.items():
-
-        exact = Text()
-
-        exact.append(f"{name}: ", style="cpu")
-
-        for index, segment in enumerate(summary.gantt):
-
-            if index:
-                exact.append(" | ", style="muted")
-
-            exact.append(
-                safe_label(segment.label),
-                style=segment_color(segment, palette),
-            )
-
-            exact.append(
-                f" {segment.start}-{segment.end}"
-            )
-
-        timeline_rows.append(exact)
+    # Preserve the complete execution history at every width.
+    timeline_rows.extend(
+        _build_exact_timeline(
+            name,
+            summary,
+            palette,
+        )
+        for name, summary in summaries.items()
+    )
 
     if small_intervals:
         timeline_rows.append(
@@ -527,7 +680,7 @@ def build_visual_comparison(
             )
         )
 
-    timeline = Panel(
+    return Panel(
         Group(*timeline_rows),
         title=Text(
             "01 / EXECUTION TIMELINES",
@@ -539,10 +692,24 @@ def build_visual_comparison(
         padding=(0, 1),
     )
 
-    # ----------------------------------------------
-    # PERFORMANCE MATRIX
-    # ----------------------------------------------
 
+# ============================================================
+# PERFORMANCE MATRIX
+# ============================================================
+
+
+def _build_performance_matrix(
+    summaries: SummaryMapping,
+    width: int,
+) -> Table:
+    """Build the visual scheduling performance matrix.
+
+    The lowest average waiting, turnaround, and response
+    times are highlighted.
+
+    All algorithms tied for the minimum value are highlighted.
+    Other metrics retain neutral styling.
+    """
     matrix = Table(
         box=box.MINIMAL,
         expand=True,
@@ -557,10 +724,10 @@ def build_visual_comparison(
     )
 
     for name in summaries:
-
         label = (
             "PRIO"
-            if name == "PRIORITY" and width < 72
+            if name == "PRIORITY"
+            and width < PRIORITY_LABEL_THRESHOLD
             else name
         )
 
@@ -570,7 +737,6 @@ def build_visual_comparison(
         )
 
     for label, attribute in COMPARISON_METRICS:
-
         winners = (
             comparison_winners(summaries, attribute)
             if attribute.startswith("average_")
@@ -580,21 +746,9 @@ def build_visual_comparison(
         row = [Text(label)]
 
         for name, summary in summaries.items():
-
-            value = getattr(summary, attribute)
-
-            if attribute == "cpu_utilization":
-                display = f"{value:.2f}%"
-
-            elif attribute.startswith("average_"):
-                display = f"{value:.2f}"
-
-            else:
-                display = str(value)
-
             row.append(
                 Text(
-                    display,
+                    _format_metric(summary, attribute),
                     style=(
                         "success"
                         if name in winners
@@ -605,10 +759,22 @@ def build_visual_comparison(
 
         matrix.add_row(*row)
 
-    # ----------------------------------------------
-    # PERFORMANCE INSIGHTS
-    # ----------------------------------------------
+    return matrix
 
+
+# ============================================================
+# PERFORMANCE INSIGHTS
+# ============================================================
+
+
+def _build_performance_insights(
+    summaries: SummaryMapping,
+) -> Table:
+    """Summarize the algorithms achieving the best average metrics.
+
+    Tied algorithms are explicitly identified, and their
+    shared metric value is displayed.
+    """
     insights = Table.grid(
         expand=True,
         padding=(0, 1),
@@ -618,14 +784,10 @@ def build_visual_comparison(
     insights.add_column(justify="center")
     insights.add_column(justify="right")
 
-    for label, attribute in (
-        ("Lowest waiting time", "average_waiting_time"),
-        ("Lowest turnaround", "average_turnaround_time"),
-        ("Fastest response", "average_response_time"),
-    ):
-
+    for label, attribute in PERFORMANCE_INSIGHTS:
         winners = comparison_winners(
-            summaries, attribute
+            summaries,
+            attribute,
         )
 
         value = getattr(
@@ -644,9 +806,89 @@ def build_visual_comparison(
             Text(f"{value:.2f} u"),
         )
 
-    # ----------------------------------------------
-    # COMPLETE COMPARISON SCREEN
-    # ----------------------------------------------
+    return insights
+
+
+# ============================================================
+# COMPLETE VISUAL COMPARISON DASHBOARD
+# ============================================================
+
+
+def build_visual_comparison(
+    fcfs: SchedulingSummary,
+    sjf: SchedulingSummary,
+    rr: SchedulingSummary,
+    priority: SchedulingSummary,
+    quantum: int,
+    *,
+    width: int = 100,
+) -> Constrain:
+    """Build the complete responsive four-algorithm dashboard.
+
+    The dashboard contains:
+
+        - Shared workload configuration.
+        - Proportional execution timelines.
+        - Exact execution intervals.
+        - Aggregate performance comparison.
+        - Best algorithm insights.
+
+    A common time horizon ensures that every execution
+    timeline is rendered using the same proportional scale.
+    """
+    summaries = _validated_summaries(
+        fcfs,
+        sjf,
+        rr,
+        priority,
+        quantum,
+    )
+
+    width = min(width, MAX_RENDER_WIDTH)
+
+    total = max(
+        summary.makespan
+        for summary in summaries.values()
+    )
+
+    palette = timeline_palette(fcfs)
+
+    header = Group(
+        breadcrumb("CPU Scheduling", "Comparison"),
+        Text(""),
+        Text(
+            "Scheduling Comparison",
+            style="cpu",
+        ),
+        Text(
+            f"Identical workload / RR quantum: {quantum}",
+            style="muted",
+        ),
+    )
+
+    overview = metric_strip(
+        [
+            ("Processes", fcfs.process_count),
+            ("Algorithms", len(summaries)),
+            ("Time horizon", f"{total} u"),
+        ],
+        width=width,
+        accent="cpu",
+    )
+
+    timeline = _build_execution_timelines(
+        summaries,
+        total,
+        palette,
+        width,
+    )
+
+    matrix = _build_performance_matrix(
+        summaries,
+        width,
+    )
+
+    insights = _build_performance_insights(summaries)
 
     return Constrain(
         Group(
@@ -689,15 +931,27 @@ def build_visual_comparison(
     )
 
 
-def show_visual_comparison(
-    fcfs,
-    sjf,
-    rr,
-    priority,
-    quantum,
-):
-    """Render a visual comparison in interactive mode."""
+# ============================================================
+# INTERACTIVE COMPARISON INTEGRATION
+# ============================================================
 
+
+def show_visual_comparison(
+    fcfs: SchedulingSummary,
+    sjf: SchedulingSummary,
+    rr: SchedulingSummary,
+    priority: SchedulingSummary,
+    quantum: int,
+) -> bool:
+    """Display the comparison dashboard in an interactive terminal.
+
+    Visual rendering requires a compatible terminal and
+    sufficient available width.
+
+    Returns:
+        True if the visual comparison was displayed.
+        False if the caller must use the plain-text report.
+    """
     from esinos.ui.common.console import create_console
     from esinos.ui.common.layout import supports_visuals
 
@@ -706,7 +960,7 @@ def show_visual_comparison(
 
     console = create_console()
 
-    if console.width < 48:
+    if console.width < MIN_INTERACTIVE_WIDTH:
         return False
 
     console.print()
@@ -718,7 +972,10 @@ def show_visual_comparison(
             rr,
             priority,
             quantum,
-            width=min(console.width, 112),
+            width=min(
+                console.width,
+                MAX_RENDER_WIDTH,
+            ),
         )
     )
 
