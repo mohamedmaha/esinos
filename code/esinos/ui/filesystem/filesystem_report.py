@@ -1,16 +1,19 @@
+"""Plain-text and Rich reports for the ESINOS file system."""
 
 from esinos.filesystem.core.filesystem import FileSystem
 from esinos.filesystem.analysis.consistency import ConsistencyReport
 
-from esinos.filesystem.storage.superblock import SUPERBLOCK_SIZE
-from esinos.filesystem.storage.superblock import BITMAP_OFFSET
-from esinos.filesystem.storage.superblock import BITMAP_SIZE
-from esinos.filesystem.storage.superblock import INODE_TABLE_OFFSET
-from esinos.filesystem.storage.superblock import INODE_TABLE_SIZE
-from esinos.filesystem.storage.superblock import DIRECTORY_OFFSET
-from esinos.filesystem.storage.superblock import DIRECTORY_SIZE
-from esinos.filesystem.storage.superblock import DATA_OFFSET
-from esinos.filesystem.storage.superblock import DATA_SIZE
+from esinos.filesystem.storage.superblock import (
+    SUPERBLOCK_SIZE,
+    BITMAP_OFFSET,
+    BITMAP_SIZE,
+    INODE_TABLE_OFFSET,
+    INODE_TABLE_SIZE,
+    DIRECTORY_OFFSET,
+    DIRECTORY_SIZE,
+    DATA_OFFSET,
+    DATA_SIZE,
+)
 
 
 REPORT_WIDTH = 76
@@ -22,11 +25,15 @@ BLOCKS_PER_ROW = 16
 # ==================================================
 
 def _validate_filesystem(fs: FileSystem) -> None:
+    """Validate the filesystem object used by a text report."""
+
     if not isinstance(fs, FileSystem):
         raise TypeError("Expected a FileSystem instance.")
 
 
 def _header(title: str) -> list[str]:
+    """Build the shared heading for a text report."""
+
     return [
         "=" * REPORT_WIDTH,
         f"ESINOS | {title}",
@@ -38,6 +45,8 @@ def _progress_bar(
     percentage: float,
     width: int = 30,
 ) -> str:
+    """Build a plain-text percentage bar."""
+
     filled = round(percentage / 100 * width)
 
     return (
@@ -47,6 +56,8 @@ def _progress_bar(
 
 
 def _format_blocks(blocks: tuple[int, ...]) -> str:
+    """Format block numbers for text reports."""
+
     if not blocks:
         return "-"
 
@@ -417,6 +428,8 @@ FS_FREE_COLOR = "#475569"
 
 def _fs_header(title, subtitle, context):
 
+    """Build the shared header for filesystem views."""
+
     return Group(
         breadcrumb("File System", context),
         Text(""),
@@ -426,6 +439,8 @@ def _fs_header(title, subtitle, context):
 
 
 def _fs_table(*headers):
+
+    """Build a filesystem table with centered columns."""
 
     table = Table(
         box=box.MINIMAL,
@@ -448,6 +463,8 @@ def _fs_table(*headers):
 
 def _fs_bytes(value):
 
+    """Format a byte count for display."""
+
     return f"{value:,} B"
 
 
@@ -455,6 +472,8 @@ def _fs_filename(name):
 
     # repr protects control characters while Text
     # prevents Rich markup interpretation.
+
+    """Render a filename safely as literal text."""
 
     return Text(
         repr(name),
@@ -468,6 +487,8 @@ def _fs_filename(name):
 # ==================================================
 
 def build_storage_overview(stats, *, width=100):
+
+    """Build the storage overview view."""
 
     bar_width = min(64, width - 14)
 
@@ -522,6 +543,8 @@ def build_storage_overview(stats, *, width=100):
 # ==================================================
 
 def build_storage_efficiency(stats, *, width=100):
+
+    """Build the storage efficiency view."""
 
     metrics = metric_strip(
         [
@@ -603,6 +626,8 @@ def build_storage_efficiency(stats, *, width=100):
 # ==================================================
 
 def build_file_inventory(fs, *, width=100):
+
+    """Build the file inventory view."""
 
     _validate_filesystem(fs)
 
@@ -698,6 +723,8 @@ def build_file_inventory(fs, *, width=100):
 
 def build_visual_file_listing(fs, *, width=100):
 
+    """Build the visual file listing."""
+
     _validate_filesystem(fs)
 
     width = min(width, 112)
@@ -788,6 +815,8 @@ def build_visual_file_listing(fs, *, width=100):
 
 def _fs_navigation_panel(title, operations, *, accent="filesystem"):
 
+    """Build a filesystem navigation panel."""
+
     table = Table.grid(
         expand=True,
         padding=(0, 1),
@@ -825,6 +854,8 @@ def _fs_navigation_panel(title, operations, *, accent="filesystem"):
 
 
 def build_filesystem_navigation(*, width=100):
+
+    """Build the filesystem navigation view."""
 
     operations = _fs_navigation_panel(
         "FILE OPERATIONS",
@@ -899,6 +930,8 @@ def build_filesystem_home(
     error=None,
     width=100,
 ):
+
+    """Build the filesystem home screen."""
 
     width = min(width, 112)
 
@@ -1057,15 +1090,21 @@ DISK_REGIONS = (
 
 def inode_label(number):
 
+    """Format an inode label."""
+
     return f"I{number:02d}"
 
 
 def block_label(number):
 
+    """Format a block label."""
+
     return f"B{number:03d}"
 
 
 def inode_palette():
+
+    """Build the inode color palette."""
 
     return process_palette(
         [inode_label(i) for i in range(INODE_COUNT)]
@@ -1073,6 +1112,8 @@ def inode_palette():
 
 
 def block_disk_offset(block):
+
+    """Return the disk offset of a data block."""
 
     if type(block) is not int:
         raise TypeError("Block number must be an integer.")
@@ -1088,6 +1129,8 @@ def block_disk_offset(block):
 # ==================================================
 
 def build_inode_allocation_map(fs, *, width=100):
+
+    """Build the inode allocation map."""
 
     _validate_filesystem(fs)
 
@@ -1178,6 +1221,8 @@ def build_inode_allocation_map(fs, *, width=100):
 # ==================================================
 
 def build_inode_inventory(fs, *, width=100):
+
+    """Build the inode inventory view."""
 
     _validate_filesystem(fs)
 
@@ -1450,6 +1495,8 @@ def build_inode_mapping(inode, filename, *, width=100):
 
 def build_inode_binary_format():
 
+    """Build the inode binary format view."""
+
     table = _fs_table(
         "Field",
         "Relative Offset",
@@ -1512,6 +1559,8 @@ def build_inode_binary_format():
 # ==================================================
 
 def build_visual_inode_table(fs, *, width=100):
+
+    """Build the visual inode table report."""
 
     _validate_filesystem(fs)
 
@@ -1621,6 +1670,8 @@ def build_visual_inode_table(fs, *, width=100):
 
 def disk_region_boundaries(width):
 
+    """Calculate display boundaries for disk regions."""
+
     if type(width) is not int or width <= 0:
         raise ValueError("Width must be a positive integer.")
 
@@ -1636,6 +1687,8 @@ def disk_region_boundaries(width):
 
 
 def build_disk_layout(*, width=100):
+
+    """Build the disk layout view."""
 
     chart_width = max(1, min(100, width - 4))
 
@@ -1705,6 +1758,8 @@ def build_disk_layout(*, width=100):
 
 def build_disk_region_inventory():
 
+    """Build the disk region inventory view."""
+
     table = _fs_table(
         "Region",
         "Start",
@@ -1742,6 +1797,8 @@ def build_disk_region_inventory():
 # ==================================================
 
 def build_block_ownership(fs, *, width=100):
+
+    """Build the block ownership view."""
 
     _validate_filesystem(fs)
 
@@ -1858,6 +1915,8 @@ def build_block_ownership(fs, *, width=100):
 # ==================================================
 
 def build_visual_disk_map(fs, *, width=100):
+
+    """Build the visual disk map report."""
 
     _validate_filesystem(fs)
 
@@ -2055,6 +2114,8 @@ def build_bitmap_matrix(bitmap, *, width=100):
 
 def build_bitmap_encoding(bitmap, *, width=100):
 
+    """Build the bitmap encoding view."""
+
     bitmap = tuple(bitmap)
 
     encoded = bitmap_bytes(bitmap)
@@ -2143,6 +2204,8 @@ def build_bitmap_encoding(bitmap, *, width=100):
 
 def build_visual_block_bitmap(fs, *, width=100):
 
+    """Build the visual block bitmap report."""
+
     _validate_filesystem(fs)
 
     width = min(width, 112)
@@ -2215,6 +2278,8 @@ def build_visual_block_bitmap(fs, *, width=100):
 
 def storage_capacity_components(stats):
 
+    """Calculate the storage capacity components."""
+
     if not isinstance(stats, FileSystemStatistics):
         raise TypeError("Invalid file system statistics.")
 
@@ -2231,6 +2296,8 @@ def storage_capacity_components(stats):
 
 
 def build_disk_capacity_breakdown(stats, *, width=100):
+
+    """Build the disk capacity breakdown view."""
 
     components = storage_capacity_components(stats)
 
@@ -2296,6 +2363,8 @@ def build_disk_capacity_breakdown(stats, *, width=100):
 # ==================================================
 
 def build_resource_utilization(stats, *, width=100):
+
+    """Build the resource utilization view."""
 
     bar_width = min(64, width - 12)
 
@@ -2369,6 +2438,8 @@ def build_resource_utilization(stats, *, width=100):
 
 def build_capacity_status(stats):
 
+    """Build the capacity status view."""
+
     table = _fs_table(
         "Resource",
         "Available",
@@ -2426,6 +2497,8 @@ def build_capacity_status(stats):
 # ==================================================
 
 def build_visual_filesystem_statistics(fs, *, width=100):
+
+    """Build the visual filesystem statistics report."""
 
     _validate_filesystem(fs)
 
@@ -2538,6 +2611,8 @@ def build_operation_notice(
     width=100,
 ):
 
+    """Build an operation notice."""
+
     return Constrain(
         Panel(
             Text(
@@ -2565,6 +2640,8 @@ def build_file_operation_result(
     *,
     width=100,
 ):
+
+    """Build a file operation result view."""
 
     if action not in ("create", "write", "delete"):
         raise ValueError("Unknown file operation.")
@@ -2706,6 +2783,8 @@ def build_file_content_viewer(
     width=100,
 ):
 
+    """Build a file content viewer."""
+
     if not isinstance(content, bytes):
         raise TypeError("Expected file content as bytes.")
 
@@ -2835,6 +2914,8 @@ def build_file_content_viewer(
 
 def build_consistency_issues(diagnostic):
 
+    """Build the consistency issues view."""
+
     if not isinstance(diagnostic, ConsistencyReport):
         raise TypeError("Invalid consistency report.")
 
@@ -2882,6 +2963,8 @@ def build_visual_consistency_report(
     *,
     width=100,
 ):
+
+    """Build the visual consistency report."""
 
     if not isinstance(diagnostic, ConsistencyReport):
         raise TypeError("Invalid consistency report.")

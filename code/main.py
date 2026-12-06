@@ -29,21 +29,23 @@ from esinos.scheduling.algorithms.sjf import schedule_sjf
 from esinos.scheduling.models.process import Process
 from esinos.scheduling.models.result import GanttSegment, ProcessResult
 from esinos.scheduling.models.summary import SchedulingSummary
+
 from esinos.ui.common.feedback import emit_feedback as _esinos_feedback
 from esinos.ui.common.prompts import read_prompt as _esinos_prompt
+
 from esinos.ui.filesystem.filesystem_menu import run_filesystem_menu
+
 from esinos.ui.memory.menus.eat_menu import run_eat_menu
 from esinos.ui.memory.menus.memory_menu import run_memory_menu
 from esinos.ui.memory.menus.paging_menu import run_paging_menu
 from esinos.ui.memory.menus.replacement_menu import run_replacement_menu
 from esinos.ui.memory.menus.tlb_menu import run_tlb_menu
 from esinos.ui.memory.menus.virtual_memory_menu import run_virtual_memory_menu
+
 from esinos.ui.scheduling.menus.custom_scheduling import run_custom_scheduling
-from esinos.ui.scheduling.reports.comparison import (
-    render_scheduling_comparison,
-)
-from esinos.ui.scheduling.reports.comparison_three import (
-    render_three_way_comparison,
+from esinos.ui.scheduling.reports.comparison_four import (
+    render_four_way_comparison,
+    show_visual_comparison,
 )
 from esinos.ui.scheduling.reports.report import render_scheduling_report
 
@@ -170,31 +172,6 @@ def run_sjf_demo() -> None:
 
 
 # ============================================================
-# TWO-WAY SCHEDULING COMPARISON
-# ============================================================
-
-
-def run_comparison_demo() -> None:
-    """Compare FCFS and SJF using an identical process workload."""
-    processes = _standard_workload()
-
-    fcfs_summary = _make_summary(
-        *schedule_fcfs(processes)
-    )
-
-    sjf_summary = _make_summary(
-        *schedule_sjf(processes)
-    )
-
-    report = render_scheduling_comparison(
-        fcfs_summary,
-        sjf_summary,
-    )
-
-    _print_report(report)
-
-
-# ============================================================
 # ROUND ROBIN DEMONSTRATION
 # ============================================================
 
@@ -227,43 +204,6 @@ def run_rr_demo(
         report,
         heading=(f"Time quantum: {quantum}",),
     )
-
-
-# ============================================================
-# THREE-WAY SCHEDULING COMPARISON
-# ============================================================
-
-
-def run_three_way_comparison_demo(
-    quantum: int = DEFAULT_COMPARISON_QUANTUM,
-) -> None:
-    """Compare FCFS, SJF, and Round Robin on one workload.
-
-    This demonstration preserves the historical --compare-all
-    command-line behavior.
-    """
-    processes = _standard_workload()
-
-    fcfs_summary = _make_summary(
-        *schedule_fcfs(processes)
-    )
-
-    sjf_summary = _make_summary(
-        *schedule_sjf(processes)
-    )
-
-    rr_summary = _make_summary(
-        *schedule_rr(processes, quantum)
-    )
-
-    report = render_three_way_comparison(
-        fcfs_summary,
-        sjf_summary,
-        rr_summary,
-        quantum,
-    )
-
-    _print_report(report)
 
 
 # ============================================================
@@ -308,7 +248,7 @@ def run_priority_demo() -> None:
 
 
 # ============================================================
-# FOUR-WAY SCHEDULING COMPARISON
+# UNIFIED CPU SCHEDULING COMPARISON
 # ============================================================
 
 
@@ -320,13 +260,12 @@ def run_four_way_comparison_demo(
     Every algorithm receives the same process workload.
     The visual comparison uses a shared execution time scale.
 
-    The original plain-text comparison remains available
-    when interactive rendering is unsupported.
-    """
-    from esinos.ui.scheduling.reports.comparison_four import (
-        render_four_way_comparison,
-    )
+    This demonstration is shared by the interactive main menu
+    and the --compare-all command-line option.
 
+    A plain-text comparison remains available when interactive
+    rendering is unsupported.
+    """
     processes = [
         Process("P1", 0, 6, priority=3),
         Process("P2", 1, 2, priority=2),
@@ -334,7 +273,7 @@ def run_four_way_comparison_demo(
         Process("P4", 4, 1, priority=4),
     ]
 
-    # Preserve the original algorithm execution order.
+    # Execute all algorithms using the same reference workload.
     fcfs_run = schedule_fcfs(processes)
     sjf_run = schedule_sjf(processes)
     rr_run = schedule_rr(processes, quantum)
@@ -344,10 +283,6 @@ def run_four_way_comparison_demo(
     sjf_summary = _make_summary(*sjf_run)
     rr_summary = _make_summary(*rr_run)
     priority_summary = _make_summary(*priority_run)
-
-    from esinos.ui.scheduling.reports.comparison_four import (
-        show_visual_comparison,
-    )
 
     if show_visual_comparison(
         fcfs_summary,
@@ -578,8 +513,8 @@ def _build_parser() -> argparse.ArgumentParser:
 
     Demonstration flags are mutually exclusive.
 
-    Historical argument names, registration order, and help
-    messages are preserved for backward compatibility.
+    The comparison flag runs all four CPU scheduling algorithms
+    using the same workload and a configurable RR quantum.
     """
     parser = argparse.ArgumentParser(
         description="ESINOS - Educational OS Simulator"
@@ -606,12 +541,6 @@ def _build_parser() -> argparse.ArgumentParser:
     )
 
     demo_group.add_argument(
-        "--compare-fcfs-sjf",
-        action="store_true",
-        help="Compare FCFS and SJF",
-    )
-
-    demo_group.add_argument(
         "--demo-rr",
         action="store_true",
         help="Run Round Robin demonstration",
@@ -620,7 +549,7 @@ def _build_parser() -> argparse.ArgumentParser:
     demo_group.add_argument(
         "--compare-all",
         action="store_true",
-        help="Compare FCFS, SJF and Round Robin",
+        help="Compare FCFS, SJF, Round Robin and Priority Scheduling",
     )
 
     parser.add_argument(
@@ -665,17 +594,13 @@ def main() -> int:
                 "--quantum must be a positive integer"
             )
 
-    # Execute the requested non-interactive demonstration.
+    # Execute the requested command-line demonstration.
     if args.demo_fcfs:
         run_fcfs_demo()
         return 0
 
     if args.demo_sjf:
         run_sjf_demo()
-        return 0
-
-    if args.compare_fcfs_sjf:
-        run_comparison_demo()
         return 0
 
     if args.demo_rr:
@@ -695,7 +620,7 @@ def main() -> int:
             else DEFAULT_COMPARISON_QUANTUM
         )
 
-        run_three_way_comparison_demo(quantum)
+        run_four_way_comparison_demo(quantum)
         return 0
 
     if args.demo_priority:

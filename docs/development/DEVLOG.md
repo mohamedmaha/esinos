@@ -1,586 +1,482 @@
+
 # ESINOS — Development Log
 
-## Phase 0 — Project Foundation
+> Educational Operating System Simulator  
+> Development history, technical milestones, and quality assurance.
 
-### Work Completed
-- Started the ESINOS project
-- Selected Python as the programming language
-- Selected Ubuntu / WSL as the environment
-- Defined a modular architecture
+---
 
-### Problems Encountered
+## 1. Project Foundation
 
-#### Python Virtual Environment
+**Status:** Validated
 
-Problem:
-The venv creation failed because ensurepip
-was unavailable.
+### Development
 
-Solution:
-Install python3.14-venv and recreate
-the virtual environment.
+- Initialized the ESINOS project.
+- Selected Python as the implementation language.
+- Configured Ubuntu through Windows Subsystem for Linux (WSL).
+- Established a modular project architecture.
+- Configured Git, GitHub, pytest, and the virtual environment.
 
-### Tests and Validation
-Status: In Progress
+### Technical Challenge
 
-### Notes
-Project documentation and configuration
-are currently being prepared.
+Virtual environment creation initially failed because `ensurepip` was unavailable.
 
+The issue was resolved by installing `python3.14-venv` and recreating the virtual environment.
 
-### Phase 0 — Final Validation
+### Initial Environment
 
-Status: PASSED
+| Component | Configuration |
+|---|---|
+| Operating environment | Ubuntu / WSL |
+| Python | 3.14.4 |
+| Testing framework | pytest 9.2.0 |
+| Version control | Git and GitHub |
 
-#### Environment
-- Platform: Ubuntu / WSL
-- Python: 3.14.4
-- pytest: 9.2.0
-- Virtual environment: Active
+**Historical validation:** 1 automated test passed.
 
-#### Test Results
-- Application startup: PASSED
-- Automated tests: 1/1 PASSED
-- Git working tree: CLEAN
-- GitHub synchronization: SUCCESS
+---
 
-#### Git
-- Branch: main
-- Initial commit: e6fff03
-- Remote: origin/main
+## 2. CPU Scheduling
 
-#### Conclusion
-Phase 0 has been successfully validated.
-The project is ready for Phase 1:
-Process Management and FCFS Scheduling.
+### Phase 1 — FCFS Scheduling
 
+**Status:** Historically validated
 
-### Phase 1 — Process Model
+Implemented:
 
-Status: VALIDATED
+- Immutable process and scheduling result models.
+- First Come First Served scheduling.
+- Stable arrival-time ordering.
+- CPU idle interval management.
+- Scheduling performance metrics.
+- Gantt chart visualization.
+- Process results tables.
+- Command-line demonstrations.
 
-#### Implementation
-- Created the Process dataclass
-- Added process attribute validation
-- Implemented immutable process objects
+Validation included 100 reproducible scheduling scenarios covering execution order, timing calculations, CPU activity, and non-preemptive behavior.
 
-#### Testing
-- Process model: 18 tests passed
-- Phase 0 smoke test: 1 test passed
-- Total: 19/19 passed
+**Regression baseline:** 78 tests passed.
 
-#### Conclusion
-The Process model is validated and ready
-to be used by scheduling algorithms.
+### Phase 2 — SJF Scheduling
 
+**Status:** Historically validated
 
-### Phase 1 — Scheduling Result Models
+Implemented:
 
-Status: VALIDATED
+- Non-preemptive Shortest Job First scheduling.
+- Ready-process selection.
+- Deterministic tie-breaking.
+- CPU idle interval handling.
+- Scheduling reports and CLI integration.
 
-#### Components
-- GanttSegment: Validated
-- ProcessResult: Validated
-- Process: Validated
+Validation included randomized scheduling scenarios, simultaneous arrivals, tie-breaking, and large arrival-time values.
 
-#### Tests
-- Total tests: 37
-- Passed: 37
-- Failed: 0
-- Execution time: 0.32 seconds
+**Regression baseline:** 124 tests passed.
 
-#### Conclusion
-The scheduling data models are ready.
-FCFS algorithm implementation can begin.
+### Phase 3 — Round Robin Scheduling
 
+**Status:** Historically validated
 
-### Phase 1 — FCFS Scheduler
+Implemented:
 
-Status: AUTOMATED TESTS PASSED
+- Preemptive Round Robin scheduling.
+- Configurable positive integer quantum.
+- FIFO ready queue.
+- Remaining CPU burst tracking.
+- Multiple execution intervals per process.
+- Response and completion time tracking.
+- Arrival handling at quantum boundaries.
 
-#### Implementation
-- Implemented FCFS scheduling algorithm
-- Added arrival-time sorting
-- Preserved input order for equal arrival times
-- Implemented simulated CPU clock
-- Added CPU IDLE interval handling
-- Generated scheduling results
-- Generated Gantt chart segments
+The simulation assumes zero context-switch overhead. Processes arriving at a quantum boundary enter the ready queue before the preempted process is requeued.
 
-#### Testing
-- FCFS tests: 9/9 PASSED
-- Total project tests: 46/46 PASSED
-- Failed tests: 0
-- Execution time: 0.27 seconds
+**Regression baseline:** 173 tests passed.
 
-#### Next Steps
-- Complete technical review
-- Implement scheduling summary metrics
-- Implement readable Gantt visualization
-- Prepare FCFS oral defense
+### Phase 4 — Priority Scheduling
 
+**Status:** Historically validated
 
-### Phase 1 — Gantt Visualization
+Implemented:
 
-Status: AUTOMATED TESTS PASSED
+- Non-preemptive Priority Scheduling.
+- Lower numerical value representing higher priority.
+- Deterministic process selection.
+- Stable tie-breaking.
+- Scheduling report and CLI integration.
 
-#### Implementation
-- Created the terminal Gantt renderer
-- Added proportional CPU execution blocks
-- Added chronological time markers
-- Added IDLE interval visualization
-- Kept presentation separate from scheduling logic
+Validation included 100 randomized priority scenarios and 40 randomized FCFS equivalence scenarios.
 
-#### Testing
-- New visualization tests: 5/5 PASSED
-- Full regression suite: 61/61 PASSED
-- Failed tests: 0
-- Execution time: 0.30 seconds
+**Regression baseline:** 208 tests passed.
 
-#### Next Step
-Implement the process results table.
+### CPU Scheduling — Integration Milestone
 
+The four scheduling algorithms were integrated into a unified CPU scheduling laboratory.
 
-### Phase 1 — Process Results Table
+Additional features included:
 
-Status: VALIDATED
+- Custom process configuration.
+- Four-algorithm performance comparison.
+- Waiting, turnaround, and response time metrics.
+- CPU utilization and idle-time statistics.
+- Gantt chart rendering.
 
-#### Implementation
-- Created the process results table renderer
-- Added dynamic column widths
-- Added aligned process metrics
-- Kept the presentation layer separate from the scheduler
+**Regression baseline:** 242 tests passed.
 
-#### Tests
-- New table tests: 5/5 PASSED
-- Full test suite: 66/66 PASSED
-- Execution time: 0.31 seconds
+---
 
-#### Next Step
-Integrate the results table, Gantt chart,
-and scheduling statistics into one report.
+## 3. Memory Management
 
+### Phase 5A — Contiguous Memory Allocation
 
-### Phase 1 — FCFS Technical Audit
+**Status:** Historically validated
 
-Status: PASSED
+Implemented:
 
-#### Verification
-- Completed 100 reproducible scheduling scenarios
-- Verified process execution order
-- Verified scheduling time calculations
-- Verified CPU busy and idle time consistency
-- Confirmed non-preemptive behavior
+- Memory block representation.
+- First Fit allocation.
+- Best Fit allocation.
+- Worst Fit allocation.
+- Memory allocation and release.
+- Adjacent free-block coalescing.
+- External fragmentation analysis.
+- Physical memory visualization.
 
-#### Results
-- 78/78 automated tests passed
-- No failures detected
+**Regression baseline:** 300 tests passed.
 
-#### Remaining Tasks
-- Complete the FCFS oral defense
-- Finalize Phase 1 documentation
-- Commit and push the validated version
+### Paging and Address Translation
 
+Implemented:
 
-## Phase 1 — Final Validation
+- Logical and physical memory representation.
+- Page table management.
+- Page-to-frame mapping.
+- Logical-to-physical address translation.
+- Page fault detection.
+- Interactive paging laboratory.
 
-Status: COMPLETED
+### Page Replacement
 
-### Implementation
-- Process model
-- GanttSegment and ProcessResult
-- FCFS scheduling algorithm
-- SchedulingSummary
-- Gantt visualization
-- Process results table
-- Integrated scheduling report
-- Main application CLI
+Implemented:
+
+- First In, First Out (FIFO).
+- Least Recently Used (LRU).
+- Optimal Page Replacement (OPT).
+- Page hit and fault statistics.
+- Frame capacity analysis.
+- Belady's anomaly detection.
+- Replacement policy comparison.
+
+### Phase 5I — Virtual Memory
+
+**Status:** Historically validated
+
+Implemented:
+
+- Demand paging.
+- Automatic page fault handling.
+- FIFO and LRU online replacement.
+- Offline OPT simulation.
+- Automatic page table updates.
+- Physical frame management.
+- Virtual memory reports.
+
+Validation:
+
+- 180 randomized simulations.
+- 7,200 randomized memory accesses.
+- Page table and frame consistency checks.
+- Address translation verification.
+- Simulation determinism and isolation.
+
+**Regression baseline:** 450 tests passed.
+
+### Phase 5J — Translation Lookaside Buffer
+
+**Status:** Historically validated
+
+Implemented:
+
+- Configurable TLB capacity.
+- FIFO and LRU cache replacement.
+- TLB lookup and insertion.
+- Automatic mapping invalidation.
+- Independent RAM and TLB replacement policies.
+- Direct translation on TLB hits.
+- TLB statistics and policy comparison.
+
+Validation:
+
+- 68 TLB-specific test cases.
+- 200 randomized integration simulations.
+- 10,000 randomized memory accesses.
+
+**Regression baseline:** 518 tests passed.
+
+### Phase 5K — Effective Access Time
+
+**Status:** Historically validated
+
+Implemented:
+
+- Classical Effective Access Time model.
+- Page fault penalty integration.
+- Simulation-based probability extraction.
+- No-TLB, FIFO TLB, and LRU TLB comparison.
+- Latency reduction and speedup calculations.
+- Break-even and slowdown analysis.
+
+Validation:
+
+- 48 EAT-specific test cases.
+- 200 randomized integration simulations.
+- 8,000 audited memory accesses.
+- 500 randomized mathematical configurations.
+
+**Regression baseline:** 566 tests passed.
+
+---
+
+## 4. Phase 6 — Application Integration
+
+**Date:** 2026-12-04  
+**Status:** Historically validated
+
+Integrated the CPU scheduling and memory management modules into a unified interactive application.
 
 ### Quality Assurance
-- Automated tests: 78/78 PASSED
-- Reproducible FCFS audit: PASSED
-- Integration tests: PASSED
 
-### Oral Defense
-- Score: 17/20 (practice assessment)
-- Strong understanding of FCFS and architecture
-- Improvement area: detailed scheduling calculations
+- End-of-file robustness.
+- Session isolation.
+- Command-line argument validation.
+- Command-line demonstration integration.
+- Invalid input recovery.
+- Repeated navigation testing.
 
-### Conclusion
-FCFS development and validation completed.
-Ready to begin Phase 2 — SJF Scheduling.
+### Stress Testing
 
+- 40 consecutive laboratory sessions.
+- 80 invalid inputs.
+- 281 scripted input entries.
+- Deterministic EAT results.
+- Successful recovery from invalid inputs.
 
-## Phase 2D — SJF Technical Audit
+**Regression baseline:** 662 tests passed.
 
-Status: PASSED
+---
+
+## 5. Phase 7 — Inode-Based File System
+
+**Status:** Historically validated
+
+Implemented an educational persistent file system based on a fixed-size binary virtual disk.
+
+### Features
+
+- Superblock and versioned disk layout.
+- Block allocation bitmap.
+- Inode allocation and direct block pointers.
+- Flat root directory.
+- File creation, reading, writing, and deletion.
+- Non-contiguous block allocation.
+- Persistent storage.
+- Atomic disk image publication and replacement.
+- Storage statistics.
+- Read-only file system consistency checking.
+- Interactive file system laboratory.
 
 ### Validation
-- 100 reproducible randomized scenarios
-- SJF reference timeline comparison
-- 50 simultaneous-arrival FCFS/SJF comparisons
-- Tie-breaking and multiple IDLE intervals
-- Non-preemptive execution
-- Large arrival-time values
 
-### Results
-- Audit tests: 5/5 PASSED
-- Full test suite: 108/108 PASSED
-- Execution time: 1.37 seconds
+| Validation category | Recorded result |
+|---|---:|
+| File system tests | 216 |
+| Randomized operations | 2,000 |
+| Exhaustive file-size cases | 513 |
+| Targeted corruption scenarios | 8 |
 
-### Next Step
-Integrate SJF into the ESINOS main application.
+Additional validation included binary image verification, persistence fault injection, and application integration tests.
 
-
-## Phase 2 — SJF Scheduling
-
-Status: FUNCTIONALLY VALIDATED
-
-### Implementation
-- Non-preemptive SJF scheduler
-- Input validation and ready-process selection
-- Deterministic tie-breaking
-- CPU IDLE interval handling
-- SchedulingSummary compatibility
-- SJF report visualization
-- FCFS vs SJF comparison
-- Interactive CLI integration
-
-### Testing
-- Full test suite: 124/124 PASSED
-- Failures: 0
-- Execution time: 2.88 seconds
-- Randomized scheduling audit: PASSED
-- CLI integration: PASSED
-
-### Remaining
-- Final oral defense
-- Git milestone commit
-
-### Next Phase
-Phase 3 — Round Robin Scheduling
-
-
-## Phase 3 — Round Robin Scheduling
-
-### Status
-FUNCTIONALLY VALIDATED — Oral defense pending
-
-### Implemented Features
-- Preemptive Round Robin scheduling
-- Configurable positive integer quantum
-- FIFO ready queue using deque
-- Stable ordering of simultaneous arrivals
-- Arrival handling at quantum boundaries
-- Remaining CPU burst tracking
-- Multiple Gantt segments per process
-- First response and final completion tracking
-- CPU idle interval handling
-- Compatibility with existing scheduling reports
-
-### User Interface
-- Interactive menu option [4]: Round Robin
-- Interactive menu option [5]: Three-way comparison
-- Command: --demo-rr --quantum N
-- Command: --compare-all --quantum N
-
-### Testing
-- Complete regression suite: 173 passed
-- Failed tests: 0
-- Execution time: 5.36 seconds
-- Deterministic randomized RR audit
-- FCFS equivalence with sufficiently large quantum
-- CLI and comparison integration tests
-
-### Simulation Rules
-- Nonzero positive integer quantum
-- Zero context-switch overhead
-- Arrivals at quantum boundaries enter the ready
-  queue before the preempted process is requeued
-- One ProcessResult per completed process
-- One GanttSegment per CPU execution interval
-
-### Next Steps
-- Final technical review
-- Git milestone
-- Round Robin oral defense
-- Phase 4: Priority Scheduling
-
-
-## Phase 4 — Priority Scheduling
-
-### Status
-FUNCTIONALLY VALIDATED — Oral defense postponed
-
-### Implementation
-- Non-preemptive priority scheduling
-- Lower numerical value = higher priority
-- Ready-process selection
-- Stable tie-breaking rules
-- CPU idle interval handling
-- SchedulingSummary integration
-- Existing Gantt and report compatibility
-- Interactive CLI integration
-- Direct execution using --demo-priority
-
-### Testing
-- Full regression suite: 208 passed
-- Failures: 0
-- Execution time: 6.46 seconds
-- 100 reproducible randomized priority scenarios
-- 40 randomized FCFS equivalence scenarios
-- Priority CLI integration tests
-
-### CPU Module Status
-Implemented algorithms:
-1. FCFS
-2. SJF (Non-Preemptive)
-3. Round Robin (Preemptive)
-4. Priority (Non-Preemptive)
-
-Remaining work:
-- Custom process input
-- Final CPU integration audit
-- Oral defenses (postponed)
-
-### Next Module
-Memory Management
-
-
-## CPU Scheduling — Final Functional Milestone
-
-Status: VALIDATED
-Regression baseline: 242 tests passed
-
-Implemented:
-- FCFS
-- SJF (non-preemptive)
-- Round Robin (preemptive, configurable quantum)
-- Priority Scheduling (non-preemptive)
-- Gantt chart rendering
-- Waiting, turnaround and response time metrics
-- CPU utilization and idle-time metrics
-- Interactive process input
-- Four-algorithm comparison
-- CLI demonstrations and interactive menus
-
-Validation:
-- Unit tests
-- Randomized reference audits
-- Integration tests
-- Regression tests
-
-Remaining:
-- Final oral defenses (postponed)
-- Final project-wide integration review
-
-Next milestone: Memory Management
-
-
-## Contiguous Memory Management — Validated
-
-Regression baseline: 300 tests passed in 9.88s
-
-Implemented:
-- MemoryBlock data model
-- MemoryManager
-- First Fit, Best Fit and Worst Fit
-- Memory allocation and release
-- Adjacent free-block coalescing
-- External fragmentation statistics
-- Randomized allocation audits
-- Physical memory map renderer
-- Interactive Memory Management menu
-
-Next: Paging and logical-to-physical address translation
-
-Final oral examination: postponed
-
-## Phase 5I — Virtual Memory Manager
-
-Status: Completed and validated
-
-Regression baseline: 450 tests passed in 12.16s
-
-Implemented:
-- Demand paging
-- Automatic page fault handling
-- FIFO and LRU online memory access
-- Optimal offline memory simulation
-- Unified virtual memory simulation interface
-- Logical-to-physical address translation
-- Automatic page table updates
-- Physical frame visualization
-- Virtual memory reports and statistics
-
-Integration audit:
-- 180 randomized simulations
-- 7,200 randomized memory accesses
-- Page boundary verification
-- Page table and physical frame consistency
-- Report accuracy verification
-- Invalid configuration handling
-- Offset independence
-- Determinism and simulation isolation
-
-Next phase:
-Translation Lookaside Buffer (TLB).
-
-
-## Phase 5J — Translation Lookaside Buffer
-
-Status: Completed and validated
-
-Regression baseline: 518 tests passed in 14.01s
-
-Implemented:
-- Immutable TLB entries
-- Configurable TLB capacity
-- FIFO and LRU replacement policies
-- TLB lookup and insertion
-- Mapping invalidation
-- Cache clearing and statistics reset
-- Virtual memory integration
-- Direct address translation on TLB hits
-- Automatic invalidation before RAM frame reuse
-- Independent RAM and TLB replacement policies
-- TLB simulation reports
-- FIFO versus LRU performance comparison
-
-Validation:
-- 68 TLB-specific pytest cases
-- 200 randomized integration simulations
-- 10,000 randomized memory accesses
-- Mapping coherence verification
-- Invalid input handling
-- Immutable snapshots
-- Independent simulation instances
-
-Next phase:
-Effective Access Time (EAT).
-
-## Phase 5K — Effective Access Time
-
-Status: Completed and validated
-
-Regression baseline: 566 tests passed in 13.61s
-
-Implemented:
-- Classical EAT mathematical model
-- Advanced EAT with page fault penalties
-- Automatic extraction of simulation probabilities
-- Integration with FIFO and LRU TLB simulations
-- Effective access time reports
-- No-TLB, FIFO and LRU performance comparison
-- Latency reduction and speedup calculations
-- Numerically stable saved-time calculation
-- Break-even and slowdown detection
-
-Validation:
-- 48 EAT-specific pytest cases
-- 200 randomized integration simulations
-- 8,000 simulated memory accesses audited
-- 500 randomized mathematical configurations
-- Numerical stability verification
-- Inconsistent simulation rejection
-
-Phase 5 — Memory Management:
-Completed for the implemented scope.
-
-Next phase:
-Phase 6 — Final CLI Integration.
-
-
-## Phase 6 — Final CLI Integration
-
-Date: 2026-12-04
-Status: Completed and validated
-
-Regression baseline:
-- 662 tests passed
-- 0 failures
-- Execution time: 21.89 seconds
-
-### Implemented Features
-
-- Interactive paging and address translation laboratory
-- FIFO, LRU and OPT page replacement laboratory
-- Frame capacity analysis and Belady anomaly detection
-- Interactive virtual memory laboratory
-- TLB simulation and policy comparison
-- Theoretical and simulation-based EAT calculator
-- Unified main menu with 13 functional options
-- Backward-compatible command-line demonstrations
-
-### Final CLI Audit
-
-- 8 EOF robustness tests
-- 6 session isolation tests
-- 6 backward compatibility tests
-- 3 command-line argument validation tests
-- 1 repeated navigation stress test
-
-Stress test:
-- 40 consecutive laboratory sessions
-- 80 invalid inputs
-- 281 scripted input entries
-- Deterministic EAT results
-- Successful recovery from invalid inputs
-
-### Conclusion
-
-The CPU scheduling and memory management modules
-are fully integrated into the interactive application.
-
-All implemented features passed the regression suite.
-
-Next milestone:
-Phase 7 — Official Project Compliance Audit.
-
-## Phase 7 — Inode-Based File System — Completed
-
-### Status
-VALIDATED
-
-### Implemented Features
-- Fixed-size binary virtual disk
-- Superblock and versioned disk layout
-- Block bitmap management
-- Inode allocation and direct block pointers
-- Root directory management
-- Complete file CRUD operations
-- Non-contiguous block allocation
-- Atomic disk image publication and replacement
-- File system statistics
-- Read-only consistency checker
-- Interactive CLI and storage reports
-- Main menu integration
-
-### Validation
-- File system tests: 216
-- Randomized operations: 2,000
-- Exhaustive file-size cases: 513
-- Targeted corruption scenarios: 8
-- Independent binary image verification
-- Persistence fault injection
-- Full application integration tests
-
-### Final Test Results
-- Total passed: 878
-- Total failed: 0
-- Execution time: 58.57 seconds
+**Regression baseline:** 878 tests passed, 0 failures.
 
 ### Known Limitations
-- Fixed disk geometry
-- Flat root directory
-- Maximum file size of 512 bytes
-- Maximum of 16 files
-- No concurrent access support
-- No journaling
-- No automatic corruption repair
-- No guaranteed power-loss durability
 
-### Conclusion
-All planned functional modules, including the optional
-inode-based file system, have been implemented and validated.
-The project now enters its final technical review phase.
+- Fixed disk geometry.
+- Flat root directory.
+- Maximum file size of 512 bytes.
+- Maximum of 16 files.
+- No concurrent access support.
+- No journaling.
+- No automatic corruption repair.
+- No guaranteed power-loss durability.
+
+---
+
+## 6. Terminal User Experience
+
+**Status:** Implemented; final regression pending.
+
+The terminal interface was progressively enhanced using Rich.
+
+### Features
+
+- Unified application branding.
+- Visual main menu.
+- Scheduling dashboards.
+- CPU execution timelines.
+- Memory and paging visualization.
+- TLB and EAT reports.
+- Inode and disk storage visualization.
+- Interactive simulation step explorer.
+- Responsive terminal layouts.
+- Unified input prompts and feedback.
+- Plain-text fallback for non-interactive terminals.
+
+Presentation logic remains separated from simulation engines.
+
+---
+
+## 7. V9 — Source Code Refinement
+
+**Status:** Final verification pending.
+
+### Objectives
+
+- Improve source code readability.
+- Standardize naming and formatting.
+- Improve technical documentation.
+- Clarify module responsibilities.
+- Reduce unnecessary duplication.
+- Preserve algorithm correctness.
+- Maintain separation between simulation and presentation.
+
+The refinement covers the scheduling, memory management,
+file system, and terminal interface modules.
+
+Final regression testing is required to validate the revised implementation.
+
+---
+
+## 8. V10 — Architecture Consolidation
+
+**Date:** 2026-12-06  
+**Status:** In progress.
+
+### Generated Files Cleanup
+
+Removed generated Python bytecode caches and development
+caches from the working project structure.
+
+The generated virtual disk was also removed from the
+visible project tree.
+
+| Metric | Before | After |
+|---|---:|---:|
+| Visible files | 597 | 234 |
+| Visible directories | 108 | 57 |
+
+The `.gitignore` configuration excludes generated files,
+virtual environments, virtual disks, and development caches.
+
+### CPU Comparison Consolidation
+
+The architecture is being simplified to maintain a single
+four-algorithm scheduling comparison.
+
+Retained algorithms:
+
+- FCFS.
+- SJF.
+- Round Robin.
+- Priority Scheduling.
+
+The consolidation targets the removal of the historical
+two-way and three-way comparison modules.
+
+### CLI Changes
+
+- Remove the historical `--compare-fcfs-sjf` option.
+- Update `--compare-all` to compare all four algorithms.
+- Preserve configurable Round Robin quantum.
+- Preserve individual scheduling demonstrations.
+- Preserve interactive and custom scheduling comparisons.
+
+### Test Suite Adaptation
+
+Relevant comparison tests are being consolidated.
+
+The remaining CLI assertions referring to removed
+functionality must be updated before final validation.
+
+### Validation Status
+
+A complete regression run is required after the
+consolidation to establish a new verified baseline.
+
+---
+
+## 9. Historical Regression Milestones
+
+The following results represent recorded development
+milestones, not the current test suite status.
+
+| Milestone | Tests passed |
+|---|---:|
+| Project foundation | 1 |
+| Process models | 19 |
+| Scheduling result models | 37 |
+| FCFS implementation | 46 |
+| Gantt visualization | 61 |
+| Process results table | 66 |
+| FCFS technical audit | 78 |
+| SJF technical audit | 108 |
+| SJF integration | 124 |
+| Round Robin | 173 |
+| Priority Scheduling | 208 |
+| CPU scheduling integration | 242 |
+| Contiguous memory allocation | 300 |
+| Virtual memory | 450 |
+| TLB | 518 |
+| Effective Access Time | 566 |
+| CLI integration | 662 |
+| Inode-based file system | 878 |
+
+---
+
+## 10. Engineering Practices
+
+Throughout development, the project has employed:
+
+- Modular software architecture.
+- Separation of simulation and presentation.
+- Input validation.
+- Deterministic algorithm behavior.
+- Immutable data models where appropriate.
+- Automated unit and integration testing.
+- Reproducible randomized testing.
+- Regression testing.
+- Version control.
+- Incremental development and technical audits.
+
+---
+
+## 11. Finalization
+
+The remaining work includes:
+
+- Complete architecture consolidation.
+- Final source code review.
+- Update remaining CLI tests.
+- Execute the complete regression suite.
+- Verify test coverage.
+- Perform static code analysis.
+- Finalize technical documentation.
+- Update the project README.
+- Prepare the academic report.
+- Record the demonstration video.
+- Prepare the oral defense.
+
+Final validation results will be recorded after the
+complete test suite has been executed successfully.
+
+---
+
+*ESINOS — Educational Operating System Simulator*
