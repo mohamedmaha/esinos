@@ -1,2 +1,47 @@
-# Python source files use LF line endings.
+
+# ============================================================
+# ESINOS — Git Attributes Configuration
+# ============================================================
+
+# Automatically detect text files
+* text=auto
+
+# Python source files
 *.py text eol=lf
+*.pyi text eol=lf
+
+# Documentation
+*.md text eol=lf
+*.txt text eol=lf
+*.rst text eol=lf
+
+# Configuration files
+*.toml text eol=lf
+*.json text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+.gitignore text eol=lf
+.gitattributes text eol=lf
+
+# Shell scripts
+*.sh text eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binary files
+*.disk binary
+*.bin binary
+
+# Images and graphical assets
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.svg text eol=lf
+
+# Academic deliverables
+*.pdf binary
+*.mp4 binary
+*.zip binary
